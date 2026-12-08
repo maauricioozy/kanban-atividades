@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light" data-espacos="CONFIG_ESPACOS" data-dono="CONFIG_DONO">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kanban de Atividades</title>
+  <meta name="description" content="Quadro pessoal de atividades do Dono" />
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+  <script>
+    // Tema salvo antes de pintar (evita o flash). Sem escolha salva, o padrão do DS é o claro.
+    (function () {
+      try {
+        var t = localStorage.getItem("kanban-tema");
+        document.documentElement.setAttribute("data-theme", t === "dark" ? "dark" : "light");
+      } catch (e) {}
+      document.documentElement.classList.add("mk-js");
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="/static/interface.css?v=1" />
+  <link rel="stylesheet" href="/static/tokens.css?v=2" />
+  <link rel="stylesheet" href="/static/mk/kit.css?v=1" />
+  <link rel="stylesheet" href="/static/app.css?v=14" />
+  <script defer src="/static/sortable.min.js"></script>
+  <script defer src="/static/mk/kit.js?v=1"></script>
+  <script type="module" src="/static/app.js?v=38"></script>
+  <script defer src="/static/pomodoro.js?v=4"></script>
+  <script defer src="/static/celebracao.js?v=5"></script>
+<!-- cores-espacos -->
+</head>
+<body class="ds">
+<div class="shell">
+  <!-- Barra lateral: visões, foco e conta. No celular vira o painel do "Mais". -->
+  <aside class="lateral" id="lateral" aria-label="Navegação">
+    <div class="lateral__marca">
+      <span class="lateral__app">Kanban de Atividades</span>
+      <img class="lateral__simbolo" src="/static/favicon.svg" alt="" aria-hidden="true" />
+      <button type="button" class="lateral__fechar icon-btn fechar" id="btn-lateral-fechar" aria-label="Fechar menu">&times;</button>
+    </div>
+    <nav class="lateral__nav" id="nav-visoes" aria-label="Visões">
+      <div class="lateral__grupo" role="group" aria-labelledby="grp-trabalho">
+        <p class="lateral__grupo-tit" id="grp-trabalho">Trabalho</p>
+        <button class="ds-nav" title="Quadro" id="btn-quadro" data-visao="board" type="button" aria-keyshortcuts="G Q">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/></svg>
+          <span>Quadro</span>
+        </button>
+        <button class="ds-nav" title="Hoje" id="btn-hoje" data-visao="hoje" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>
+          <span>Hoje</span>
+        </button>
+        <button class="ds-nav" title="Triagem" id="btn-triagem" data-visao="triagem" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M8 3v4M16 3v4"/></svg>
+          <span>Triagem</span><span class="nav-cont" id="badge-triagem" hidden>0</span>
+        </button>
+        <button class="ds-nav" title="Delegadas" id="btn-delegadas" data-visao="delegadas" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M17.5 14.5c2.1.7 3.5 2.4 3.5 5.5"/></svg>
+          <span>Delegadas</span><span class="nav-cont" id="badge-delegadas" hidden>0</span>
+        </button>
+      </div>
+      <div class="lateral__grupo" role="group" aria-labelledby="grp-acompanhar">
+        <p class="lateral__grupo-tit" id="grp-acompanhar">Acompanhar</p>
+        <button class="ds-nav" title="Recorrências" id="btn-recorrencias" data-visao="recorrencias" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2.1l3 3-3 3"/><path d="M20 5.1H8a4 4 0 0 0-4 4v1"/><path d="M7 21.9l-3-3 3-3"/><path d="M4 18.9h12a4 4 0 0 0 4-4v-1"/></svg>
+          <span>Recorrências</span>
+        </button>
+        <button class="ds-nav" title="Métricas" id="btn-metricas" data-visao="metricas" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>
+          <span>Métricas</span>
+        </button>
+        <button class="ds-nav" title="Arquivadas" id="btn-arquivadas" data-visao="arquivadas" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/><path d="M10 13h4"/></svg>
+          <span>Arquivadas</span>
+        </button>
+      </div>
+    </nav>
+    <div class="lateral__rodape topbar__actions">
+      <div id="slot-foco" class="lateral__slot"></div>
+      <div class="lateral__conta">
+        <div class="conta-wrap">
+          <button class="conta-btn" id="btn-conta" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-conta" title="Conta">
+            <span class="conta-btn__avatar" aria-hidden="true">M</span>
+            <span class="conta-btn__nome">Dono</span>
+          </button>
+          <div class="pop conta-menu" id="menu-conta" role="menu" hidden>
+            <button class="pop__item" id="btn-tema" type="button" role="menuitem" aria-label="Alternar tema claro e escuro">
+              <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z"/></svg>
+              <span class="tema-claro">Tema claro</span><span class="tema-escuro">Tema escuro</span>
+            </button>
+            <button class="pop__item" id="btn-sair" type="button" role="menuitem">
+              <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5H3.5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1H6"/><path d="M10.5 11l3-3-3-3"/><path d="M13.5 8H6"/></svg>
+              <span>Sair</span>
+            </button>
+          </div>
+        </div>
+        <span id="slot-som" class="lateral__slot-som"></span>
+        <div class="ajuda-wrap">
+          <button class="lateral__icone" id="btn-atalhos" type="button" aria-expanded="false" aria-controls="pop-atalhos" aria-label="Atalhos de teclado" title="Atalhos de teclado">
+            <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.5.6c0 1.2-1.8 1.5-1.8 2.6"/><path d="M8 11.4v.1"/></svg>
+          </button>
+          <div class="pop atalhos-pop" id="pop-atalhos" hidden>
+            <p class="atalhos-pop__tit">Atalhos de teclado</p>
+            <dl>
+              <dt><kbd>Ctrl</kbd> <kbd>K</kbd></dt><dd>Paleta de comandos</dd>
+              <dt><kbd>N</kbd></dt><dd>Nova atividade</dd>
+              <dt><kbd>/</kbd></dt><dd>Buscar no quadro</dd>
+              <dt><kbd>1</kbd> a <kbd>7</kbd></dt><dd>Ir para as telas, na ordem do menu</dd>
+              <dt><kbd>F</kbd></dt><dd>Foco (pomodoro)</dd>
+              <dt><kbd>Enter</kbd></dt><dd>Abrir o card focado</dd>
+              <dt><kbd>E</kbd></dt><dd>Editar o card focado</dd>
+              <dt><kbd>M</kbd></dt><dd>Mover o card focado</dd>
+              <dt><kbd>C</kbd></dt><dd>Concluir o card focado</dd>
+              <dt><kbd>?</kbd></dt><dd>Mostrar estes atalhos</dd>
+              <dt><kbd>Esc</kbd></dt><dd>Fechar painel ou menu</dd>
+            </dl>
+            <p class="atalhos-pop__tit">Na Triagem</p>
+            <dl>
+              <dt><kbd>J</kbd> / <kbd>K</kbd></dt><dd>Próxima ou anterior sugestão</dd>
+              <dt><kbd>[</kbd> / <kbd>]</kbd></dt><dd>Reunião anterior ou próxima</dd>
+              <dt><kbd>A</kbd></dt><dd>Marcar para aprovar</dd>
+              <dt><kbd>D</kbd></dt><dd>Descartar sugestão</dd>
+              <dt><kbd>P</kbd></dt><dd>Adiar sugestão</dd>
+              <dt><kbd>E</kbd> / <kbd>Enter</kbd></dt><dd>Editar sugestão focada</dd>
+              <dt><kbd>O</kbd></dt><dd>Abrir leitor da fonte</dd>
+              <dt><kbd>Ctrl</kbd> <kbd>Enter</kbd></dt><dd>Gravar marcadas no Kanban</dd>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lateral-veu" id="lateral-veu" hidden></div>
+
+  <div class="principal">
+    <header class="topo" id="topo">
+      <div class="topo__titulos">
+        <h1 class="topo__titulo" id="titulo-visao">Quadro</h1>
+        <p class="topo__resumo" id="resumo-fluxo">carregando</p>
+      </div>
+      <div class="topo__ferramentas" id="ferramentas-quadro">
+        <label class="busca">
+          <span class="sr">Buscar</span>
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+          <input type="search" id="filtro-busca" placeholder="Buscar" autocomplete="off" aria-keyshortcuts="/" />
+          <kbd aria-hidden="true">/</kbd>
+        </label>
+        <div class="ag-toggles" id="filtro-agencias" role="group" aria-label="Espaços visíveis no quadro">
+<!-- botoes-espacos -->
+        </div>
+        <div class="filtros-wrap">
+          <button class="btn btn--ghost" id="btn-filtros" type="button" aria-expanded="false" aria-controls="filtros-conteudo">Filtros</button>
+          <section class="filtros-pop" id="filtros-conteudo" aria-label="Filtros" hidden>
+            <label class="campo">
+              <span class="campo__rotulo">Cliente</span>
+              <select id="filtro-cliente"><option value="">Todos</option></select>
+            </label>
+            <label class="campo">
+              <span class="campo__rotulo">Prioridade</span>
+              <select id="filtro-prioridade">
+                <option value="">Todas</option>
+                <option value="P1">P1</option>
+                <option value="P2">P2</option>
+                <option value="P3">P3</option>
+                <option value="P4">P4</option>
+              </select>
+            </label>
+            <label class="chk"><input type="checkbox" id="filtro-atrasadas" /> <span>Só atrasadas (fora do Banco)</span></label>
+            <label class="chk"><input type="checkbox" id="filtro-esconder-concluidas" /> <span>Esconder finalizadas</span></label>
+            <label class="chk"><input type="checkbox" id="filtro-agendadas" /> <span>Mostrar também lembretes do Banco após 7 dias</span></label>
+            <label class="chk"><input type="checkbox" id="filtro-semana" /> <span>Só com data até domingo</span></label>
+            <div class="filtros-pop__rodape">
+              <span class="filtros__resultado" id="filtros-resultado" hidden></span>
+              <button class="btn btn--texto" id="btn-limpar-filtros" type="button">Limpar filtros</button>
+            </div>
+          </section>
+        </div>
+        <button class="btn btn--primario" id="btn-nova" type="button" aria-keyshortcuts="N" aria-label="Nova atividade"><span class="btn-nova__mais" aria-hidden="true">+</span><span class="btn-nova__txt">Nova atividade</span><kbd aria-hidden="true">N</kbd></button>
+      </div>
+    </header>
+
+    <!-- Aviso único do Banco: datas vencidas viram uma ação, não vermelho espalhado. -->
+    <div class="faixa" id="faixa-banco" role="status" hidden>
+      <span class="faixa__ponto" aria-hidden="true"></span>
+      <span class="faixa__texto" id="faixa-banco-texto"></span>
+      <button type="button" class="faixa__acao" id="btn-revisar-banco">Revisar o Banco</button>
+      <button type="button" class="faixa__adiar" id="btn-faixa-adiar">Agora não</button>
+    </div>
+
+    <!-- Falha de carga: diz o que houve e oferece tentar de novo. -->
+    <div class="erro-carga" id="erro-carga" role="alert" hidden>
+      <b id="erro-carga-titulo">Não consegui carregar o quadro.</b>
+      <span id="erro-carga-texto">Verifique a conexão e tente de novo.</span>
+      <button type="button" class="btn btn--ghost" id="btn-tentar-de-novo">Tentar de novo</button>
+    </div>
+
+    <div class="col-abas" id="col-abas" role="tablist" aria-label="Coluna do quadro"></div>
+    <main id="board" class="board" aria-label="Quadro de atividades"></main>
+
+    <!-- Hoje -->
+    <section id="visao-hoje" class="visao hoje" hidden>
+      <div class="visao__cab">
+        <p class="hoje__data" id="hoje-data"></p>
+        <div class="hoje__resumo" id="hoje-resumo"></div>
+      </div>
+      <div class="hoje__grade" id="hoje-grade"></div>
+    </section>
+
+    <!-- Arquivadas e lixeira -->
+    <section id="visao-arquivadas" class="visao arquivadas" hidden>
+      <div class="visao__cab">
+        <p class="visao__nota">As finalizadas saem do quadro depois de 14 dias e ficam guardadas aqui. O que você excluir vai para a lixeira e pode voltar.</p>
+        <div class="arq-controles">
+          <div class="seg" id="arq-aba" role="tablist" aria-label="O que mostrar">
+            <button type="button" role="tab" data-aba="arquivadas" class="on" aria-selected="true">Arquivadas</button>
+            <button type="button" role="tab" data-aba="lixeira" aria-selected="false">Lixeira</button>
+          </div>
+          <input type="search" id="arq-busca" class="arq-busca" placeholder="Buscar nas arquivadas" autocomplete="off" />
+        </div>
+      </div>
+      <div id="lista-arquivadas" class="arquivadas__lista"></div>
+    </section>
+
+    <!-- Triagem de reuniões -->
+    <section id="visao-triagem" class="visao triagem" hidden>
+      <div class="visao__cab">
+        <p class="visao__nota">Audite os compromissos por reunião, marque o que subir em lote e descarte o restante com opção de desfazer.</p>
+      </div>
+      <div id="lista-triagem" class="triagem__lista"></div>
+    </section>
+
+    <!-- Métricas -->
+    <section id="visao-metricas" class="visao metricas" hidden>
+      <div class="visao__cab">
+        <p class="visao__nota">O que entrou, o que saiu e quanto tempo levou. Tudo vem do que o quadro registra.</p>
+        <div class="met-controles">
+          <div class="seg" id="met-periodo" role="tablist" aria-label="Período">
+            <button type="button" role="tab" data-d="7" aria-selected="false">7 dias</button>
+            <button type="button" role="tab" data-d="30" class="on" aria-selected="true">30 dias</button>
+            <button type="button" role="tab" data-d="90" aria-selected="false">90 dias</button>
+            <button type="button" role="tab" data-d="0" aria-selected="false">Tudo</button>
+          </div>
+          <label class="campo-inline">
+            <span>Espaço</span>
+            <select id="met-agencia">
+              <option value="">Todas</option>
+<!-- opcoes-espacos -->
+            </select>
+          </label>
+          <label class="campo-inline">
+            <span>Cliente</span>
+            <select id="met-cliente"><option value="">Todos</option></select>
+          </label>
+        </div>
+      </div>
+      <div id="met-conteudo" class="met-conteudo"></div>
+    </section>
+
+    <!-- Delegadas -->
+    <section id="visao-delegadas" class="visao delegadas" hidden>
+      <div class="visao__cab">
+        <p class="visao__nota">Tarefas na mão do time. Não são suas para executar, são suas para acompanhar: a linha acende quando o check-in vence.</p>
+      </div>
+      <div id="lista-delegadas" class="delegadas__lista"></div>
+    </section>
+
+    <!-- Recorrências -->
+    <section id="visao-recorrencias" class="visao recorrencias" hidden>
+      <div class="visao__cab">
+        <p class="visao__nota">Atividades que se repetem sozinhas na coluna Priorizadas. Cada ocorrência é um card novo, com o espaço, o cliente e a prioridade da regra.</p>
+      </div>
+      <div id="lista-recorrencias" class="recorrencias__lista"></div>
+    </section>
+  </div>
+</div>
+
+  <!-- Revisar o Banco: decidir em lote o que tem data vencida -->
+  <dialog id="dlg-revisar" class="modal modal--largo" aria-labelledby="revisar-titulo">
+    <div class="modal__form">
+      <div class="modal__cab">
+        <div>
+          <h2 class="modal__titulo" id="revisar-titulo">Revisar datas vencidas</h2>
+          <p class="modal__sub" id="revisar-sub">Escolha os cards e decida de uma vez: nova data, priorizar ou cancelar.</p>
+        </div>
+        <button type="button" class="icon-btn fechar" id="btn-revisar-fechar" aria-label="Fechar">&times;</button>
+      </div>
+      <div class="revisar__filtro seg" id="revisar-escopo" role="tablist" aria-label="Quais cards">
+        <button type="button" role="tab" data-escopo="banco" class="on" aria-selected="true">Banco</button>
+        <button type="button" role="tab" data-escopo="todos" aria-selected="false">Todos os vencidos</button>
+      </div>
+      <label class="chk revisar__todos"><input type="checkbox" id="revisar-todos" /> <span id="revisar-todos-txt">Selecionar todos</span></label>
+      <div class="revisar__lista" id="revisar-lista"></div>
+      <p class="modal__erro" id="revisar-erro" role="alert" hidden></p>
+      <div class="revisar__acoes">
+        <span class="revisar__sel" id="revisar-sel">Nenhum selecionado</span>
+        <div class="revisar__botoes">
+          <label class="revisar__data">
+            <span>Nova data</span>
+            <select id="revisar-quando">
+              <option value="7">daqui a 7 dias</option>
+              <option value="seg">próxima segunda</option>
+              <option value="14">daqui a 14 dias</option>
+              <option value="30">daqui a 30 dias</option>
+              <option value="data">escolher data</option>
+            </select>
+            <input type="date" id="revisar-data" hidden />
+          </label>
+          <button type="button" class="btn btn--primario" id="btn-lote-reagendar" data-mk-submit disabled>Reagendar</button>
+          <button type="button" class="btn btn--ghost" id="btn-lote-priorizar" disabled>Priorizar</button>
+          <button type="button" class="btn btn--texto perigo" id="btn-lote-cancelar" disabled>Cancelar</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Delegar -->
+  <dialog id="dlg-delegar" class="modal" aria-labelledby="delegar-titulo">
+    <form id="form-delegar" class="modal__form" method="dialog">
+      <h2 class="modal__titulo" id="delegar-titulo">Delegar atividade</h2>
+      <p class="modal__sub" id="delegar-sub">Ela sai do seu quadro e vai para Delegadas.</p>
+      <label class="campo">
+        <span class="campo__rotulo">Delegar para<i class="obrig">*</i></span>
+        <select id="d-responsavel" required></select>
+      </label>
+      <label class="campo">
+        <span class="campo__rotulo">Próximo check-in</span>
+        <input type="date" id="d-checkin" />
+        <span class="campo__dica">Quando você vai cobrar o andamento. Em branco, daqui a 3 dias.</span>
+      </label>
+      <div class="modal__acoes">
+        <button type="button" class="btn btn--ghost" id="btn-delegar-cancela">Voltar</button>
+        <button type="submit" class="btn btn--primario">Delegar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Criar e editar atividade -->
+  <dialog id="dlg-card" class="drawer" aria-labelledby="dlg-card-titulo">
+    <form id="form-card" class="drawer__form" method="dialog" novalidate>
+      <div class="drawer__cabecalho">
+        <h2 class="drawer__titulo" id="dlg-card-titulo">Nova atividade</h2>
+        <button type="button" class="icon-btn fechar" data-fechar aria-label="Fechar">&times;</button>
+      </div>
+
+      <div class="drawer__corpo">
+        <label class="campo">
+          <span class="campo__rotulo">Título<i class="obrig">*</i></span>
+          <input type="text" id="f-titulo" name="titulo" maxlength="300" required placeholder="Ex.: Ligar para o fornecedor sobre o orçamento" />
+        </label>
+
+        <div class="drawer-atalhos-ia" id="atalhos-ia" role="group" aria-label="Copiar instruções de IA" hidden>
+          <button type="button" class="btn btn--primario" id="atalho-copiar-prompt" data-copiar="f-prompt" hidden>Copiar Prompt</button>
+          <button type="button" class="btn btn--ghost" id="atalho-copiar-goal" data-copiar="f-prompt-goal" data-prefixo="/goal " hidden>Copiar com /goal</button>
+        </div>
+
+        <div class="meta-grade">
+          <label class="campo" id="campo-estado">
+            <span class="campo__rotulo">Etapa</span>
+            <select id="f-estado" name="estado">
+              <option value="banco">Banco</option>
+              <option value="priorizada">Priorizadas</option>
+              <option value="em_execucao">Em execução</option>
+              <option value="travada">Travadas</option>
+              <option value="finalizada">Finalizadas</option>
+            </select>
+          </label>
+          <div class="campo">
+            <span class="campo__rotulo" id="rot-prio">Prioridade</span>
+            <div class="prioridade-seletor" id="f-prioridade-grupo" role="radiogroup" aria-labelledby="rot-prio">
+              <button type="button" class="prio-opt" role="radio" aria-checked="false" data-prio="P1">P1</button>
+              <button type="button" class="prio-opt" role="radio" aria-checked="false" data-prio="P2">P2</button>
+              <button type="button" class="prio-opt" role="radio" aria-checked="false" data-prio="P3">P3</button>
+              <button type="button" class="prio-opt is-ativo" role="radio" aria-checked="true" data-prio="P4">P4</button>
+            </div>
+          </div>
+          <div class="campo">
+            <label class="campo__rotulo" for="f-previsao" id="rot-previsao">Prazo<i class="obrig">*</i></label>
+            <input type="date" id="f-previsao" name="previsao_conclusao" required />
+            <div class="atalhos-data" id="atalhos-data" aria-label="Atalhos de data">
+              <button type="button" data-dias="0">Hoje</button>
+              <button type="button" data-dias="1">Amanhã</button>
+              <button type="button" data-dias="7">+7 dias</button>
+              <button type="button" data-dias="seg">Segunda</button>
+            </div>
+          </div>
+          <label class="campo">
+            <span class="campo__rotulo">Início</span>
+            <input type="date" id="f-data-inicio" name="data_inicio" />
+          </label>
+          <label class="campo">
+            <span class="campo__rotulo">Espaço<i class="obrig">*</i></span>
+            <select id="f-agencia" name="agencia" required>
+<!-- opcoes-espacos -->
+            </select>
+          </label>
+          <div class="campo">
+            <label class="campo__rotulo" for="f-cliente">Cliente ou projeto</label>
+            <input type="text" id="f-cliente" name="cliente" list="lista-clientes" autocomplete="off" placeholder="interno" />
+            <datalist id="lista-clientes"></datalist>
+            <button type="button" class="btn btn--texto campo__cadastrar" id="btn-cadastrar-cliente" hidden></button>
+          </div>
+        </div>
+
+        <!-- Bloqueio: aparece com a etapa Travadas -->
+        <div class="bloco" id="bloco-bloqueio" hidden>
+          <h3 class="bloco__titulo">Bloqueio</h3>
+          <label class="campo">
+            <span class="campo__rotulo">Motivo do bloqueio<i class="obrig">*</i></span>
+            <input type="text" id="f-motivo" name="motivo_bloqueio" placeholder="Por que travou" />
+          </label>
+          <label class="campo">
+            <span class="campo__rotulo">Condição de desbloqueio<i class="obrig">*</i></span>
+            <input type="text" id="f-condicao" name="condicao_desbloqueio" placeholder="O que destrava, de quem você depende" />
+          </label>
+          <label class="campo">
+            <span class="campo__rotulo">Data de revisão<i class="obrig">*</i></span>
+            <input type="date" id="f-revisao" name="data_revisao" />
+          </label>
+        </div>
+
+        <!-- Delegação: aparece quando o card está delegado -->
+        <div class="bloco" id="bloco-delegacao" hidden>
+          <h3 class="bloco__titulo">Delegação</h3>
+          <div class="campo-duo">
+            <label class="campo">
+              <span class="campo__rotulo">Responsável</span>
+              <select id="f-responsavel" name="responsavel"></select>
+            </label>
+            <label class="campo">
+              <span class="campo__rotulo">Próximo check-in</span>
+              <input type="date" id="f-checkin" name="data_checkin" />
+            </label>
+          </div>
+        </div>
+
+        <details class="mk-acc campo-texto" id="acc-descricao">
+          <summary><span class="acc__rotulo">Descrição</span><span class="acc__previa" id="previa-descricao"></span></summary>
+          <div class="mk-acc__body"><div class="mk-acc__inner">
+            <div class="campo__acoes">
+              <button type="button" class="btn btn--texto campo__acao" id="btn-desc-copiar">Copiar</button>
+              <button type="button" class="btn btn--texto campo__acao" id="btn-desc-expandir">Ler em tela cheia</button>
+            </div>
+            <textarea id="f-descricao" name="descricao" rows="3" aria-label="Descrição" placeholder="Detalhes, links, contexto"></textarea>
+          </div></div>
+        </details>
+
+        <details class="mk-acc campo-texto" id="acc-prompt">
+          <summary><span class="acc__rotulo">Prompt</span><span class="acc__previa" id="previa-prompt"></span></summary>
+          <div class="mk-acc__body"><div class="mk-acc__inner prompt-partes">
+            <section class="parte" id="parte-resumo" aria-labelledby="rot-resumo">
+              <div class="parte__topo"><span class="parte__rotulo" id="rot-resumo">Resumo</span>
+                <div class="campo__acoes"><button type="button" class="btn btn--texto campo__acao" data-copiar="f-prompt-resumo">Copiar</button><button type="button" class="btn btn--texto campo__acao" data-editar="parte-resumo" hidden>Editar</button></div></div>
+              <div class="parte__etiquetas" id="etq-resumo" hidden></div>
+              <textarea id="f-prompt-resumo" name="prompt_resumo" rows="2" aria-label="Resumo do prompt" placeholder="Tipo, skill e palavra de retomada"></textarea>
+            </section>
+            <section class="parte" aria-labelledby="rot-prompt">
+              <div class="parte__topo"><span class="parte__rotulo" id="rot-prompt">Prompt</span>
+                <div class="campo__acoes">
+                  <button type="button" class="btn btn--texto campo__acao" id="btn-prompt-copiar">Copiar</button>
+                  <button type="button" class="btn btn--texto campo__acao" id="btn-prompt-expandir">Ler em tela cheia</button>
+                </div></div>
+              <textarea id="f-prompt" name="prompt" rows="3" aria-label="Prompt" placeholder="Só o prompt: objetivo, contexto, restrições e pronto quando"></textarea>
+            </section>
+            <section class="parte parte--goal" aria-labelledby="rot-goal">
+              <div class="parte__topo"><span class="parte__rotulo" id="rot-goal">Goal</span><span class="parte__selo" id="selo-goal" hidden></span>
+                <div class="campo__acoes">
+                  <button type="button" class="btn btn--texto campo__acao" data-copiar="f-prompt-goal">Copiar</button>
+                  <button type="button" class="btn btn--texto campo__acao" data-copiar="f-prompt-goal" data-prefixo="/goal ">Copiar com /goal</button>
+                </div></div>
+              <textarea id="f-prompt-goal" name="prompt_goal" rows="2" aria-label="Goal" placeholder="Condição verificável, com teto de turnos"></textarea>
+            </section>
+            <section class="parte" id="parte-modelos" aria-labelledby="rot-modelos">
+              <div class="parte__topo"><span class="parte__rotulo" id="rot-modelos">Onde rodar</span>
+                <div class="campo__acoes"><button type="button" class="btn btn--texto campo__acao" data-copiar="f-prompt-modelos">Copiar</button><button type="button" class="btn btn--texto campo__acao" data-editar="parte-modelos" hidden>Editar</button></div></div>
+              <ul class="parte__modelos" id="lista-modelos" hidden></ul>
+              <p class="parte__opiniao" id="opiniao-modelos" hidden></p>
+              <textarea id="f-prompt-modelos" name="prompt_modelos" rows="2" aria-label="Onde rodar" placeholder="Codex: ... | Claude: ... | Grok: ... | Minha opinião: ..."></textarea>
+            </section>
+          </div></div>
+        </details>
+
+        <details class="mk-acc campo-texto" id="bloco-recorrencia" hidden>
+          <summary><span class="acc__rotulo">Recorrência</span><span class="acc__previa" id="previa-recorrencia"></span></summary>
+          <div class="mk-acc__body"><div class="mk-acc__inner">
+            <div class="rec-status" id="rec-status" hidden>
+              <p class="rec-status__txt" id="rec-status-txt"></p>
+              <button type="button" class="btn btn--texto perigo" id="btn-rec-cancelar">Parar de repetir</button>
+            </div>
+            <div class="rec-form" id="rec-form">
+              <p class="rec-form__dica">Faça esta atividade renascer sozinha em Priorizadas.</p>
+              <div class="campo-duo">
+                <label class="campo">
+                  <span class="campo__rotulo">Repetir</span>
+                  <select id="f-rec-cadencia">
+                    <option value="">Não repetir</option>
+                    <option value="semanal">Semanal</option>
+                    <option value="quinzenal">Quinzenal</option>
+                    <option value="mensal">Mensal</option>
+                    <option value="custom">A cada N dias</option>
+                  </select>
+                </label>
+                <label class="campo" id="campo-rec-intervalo" hidden>
+                  <span class="campo__rotulo">A cada quantos dias</span>
+                  <input type="number" id="f-rec-intervalo" min="1" max="365" step="1" placeholder="Ex.: 10" />
+                </label>
+              </div>
+              <button type="button" class="btn btn--ghost" id="btn-rec-criar">Tornar recorrente</button>
+            </div>
+          </div></div>
+        </details>
+
+        <!-- Comentários e histórico (só na edição) -->
+        <div class="timeline" id="timeline" hidden>
+          <div class="timeline__cab">
+            <h3 class="bloco__titulo">Linha do tempo</h3>
+            <div class="seg seg--mini" id="timeline-aba" role="tablist" aria-label="O que mostrar">
+              <button type="button" role="tab" data-aba="comentarios" class="on" aria-selected="true">Comentários</button>
+              <button type="button" role="tab" data-aba="historico" aria-selected="false">Histórico</button>
+            </div>
+          </div>
+          <div class="timeline__lista" id="timeline-lista"></div>
+          <div class="timeline__novo" id="timeline-novo">
+            <input type="text" id="f-comentario" placeholder="Escrever um comentário" autocomplete="off" aria-label="Novo comentário" />
+            <button type="button" class="btn btn--ghost" id="btn-comentar">Comentar</button>
+          </div>
+        </div>
+      </div>
+
+      <p class="drawer__erro" id="drawer-erro" role="alert" hidden></p>
+      <div class="drawer__rodape">
+        <div class="mais-acoes" id="mais-acoes">
+          <button type="button" class="btn btn--ghost" id="btn-mais-acoes" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-acoes">Mais ações</button>
+          <div class="menu" id="menu-acoes" role="menu" hidden>
+            <button type="button" role="menuitem" id="btn-delegar-atividade">Delegar</button>
+            <button type="button" role="menuitem" id="btn-devolver-atividade">Trazer de volta para o quadro</button>
+            <button type="button" role="menuitem" id="btn-cancelar-atividade">Cancelar atividade</button>
+            <button type="button" role="menuitem" class="perigo" id="btn-excluir-atividade">Mover para a lixeira</button>
+          </div>
+        </div>
+        <div class="drawer__rodape-dir">
+          <button type="button" class="btn btn--ghost" data-fechar>Fechar</button>
+          <button type="submit" class="btn btn--primario" id="btn-salvar" data-mk-submit data-mk-loading="Salvando" data-mk-done="Salvo">Salvar</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Travar (ao arrastar para Travadas) -->
+  <dialog id="dlg-bloqueio" class="modal" aria-labelledby="bloqueio-titulo">
+    <form id="form-bloqueio" class="modal__form" method="dialog">
+      <h2 class="modal__titulo" id="bloqueio-titulo">Travar atividade</h2>
+      <p class="modal__sub">Para uma travada não virar esquecimento, ela carrega três respostas.</p>
+      <label class="campo">
+        <span class="campo__rotulo">Motivo do bloqueio<i class="obrig">*</i></span>
+        <input type="text" id="b-motivo" required placeholder="Por que travou" />
+      </label>
+      <label class="campo">
+        <span class="campo__rotulo">Condição de desbloqueio<i class="obrig">*</i></span>
+        <input type="text" id="b-condicao" required placeholder="O que destrava, de quem você depende" />
+      </label>
+      <label class="campo">
+        <span class="campo__rotulo">Data de revisão<i class="obrig">*</i></span>
+        <input type="date" id="b-revisao" required />
+      </label>
+      <p class="modal__erro" id="bloqueio-erro" role="alert" hidden></p>
+      <div class="modal__acoes">
+        <button type="button" class="btn btn--ghost" id="btn-bloqueio-cancela">Voltar</button>
+        <button type="submit" class="btn btn--primario">Travar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Troca em Em execução (v4): a coluna cheia pergunta quem sai -->
+  <dialog id="dlg-troca" class="modal" aria-labelledby="troca-titulo" aria-describedby="troca-sub">
+    <form id="form-troca" class="modal__form" method="dialog">
+      <h2 class="modal__titulo" id="troca-titulo">Em execução está cheia</h2>
+      <p class="modal__sub" id="troca-sub"></p>
+      <div class="troca-lista" id="troca-lista" role="radiogroup" aria-label="Card que sai de Em execução"></div>
+      <p class="modal__erro" id="troca-erro" role="alert" hidden></p>
+      <div class="modal__acoes">
+        <button type="button" class="btn btn--ghost" id="btn-troca-cancela">Cancelar</button>
+        <button type="submit" class="btn btn--primario">Trocar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Leitor de texto longo -->
+  <dialog id="dlg-leitor" class="leitor" aria-labelledby="leitor-titulo">
+    <div class="leitor__cabecalho">
+      <div class="leitor__titulos">
+        <h2 class="leitor__titulo" id="leitor-titulo">Descrição</h2>
+        <span class="leitor__meta" id="leitor-meta"></span>
+      </div>
+      <div class="leitor__acoes">
+        <button type="button" class="btn btn--ghost" id="btn-leitor-copiar">Copiar</button>
+        <button type="button" class="icon-btn fechar" id="btn-leitor-fechar" aria-label="Fechar">&times;</button>
+      </div>
+    </div>
+    <div class="leitor__texto" id="leitor-texto"></div>
+  </dialog>
+
+  <!-- Leitor interno de fonte da Triagem -->
+  <dialog id="dlg-leitor-fonte" class="leitor tri-leitor" aria-labelledby="tri-leitor-titulo">
+    <div class="leitor__cabecalho">
+      <div class="leitor__titulos">
+        <h2 class="leitor__titulo" id="tri-leitor-titulo">Fonte da reunião</h2>
+        <span class="leitor__meta" id="tri-leitor-meta"></span>
+      </div>
+      <div class="leitor__acoes">
+        <a class="btn btn--ghost" id="tri-leitor-link" target="_blank" rel="noopener" hidden>Abrir no Drive</a>
+        <button type="button" class="btn btn--ghost" id="tri-leitor-copiar">Copiar</button>
+        <button type="button" class="icon-btn fechar" id="tri-leitor-fechar" aria-label="Fechar">&times;</button>
+      </div>
+    </div>
+    <div class="tri-leitor__barra">
+      <select id="tri-leitor-doc-sel" class="cand__sel" aria-label="Documento da reunião"></select>
+      <input type="search" id="tri-leitor-busca" class="tri-input tri-input--sm" placeholder="Filtrar trecho no texto..." aria-label="Filtrar trecho no texto" />
+      <button type="button" class="btn btn--ghost" id="tri-leitor-criar-btn">Criar sugestão deste trecho</button>
+    </div>
+    <form id="tri-leitor-form" class="tri-leitor__form" hidden>
+      <label class="tri-campo">
+        <span>Trecho literal da fonte</span>
+        <textarea id="tri-leitor-trecho" rows="2" maxlength="4000" required placeholder="Selecione no texto abaixo ou cole o trecho exato"></textarea>
+      </label>
+      <div class="tri-leitor__grid">
+        <label class="tri-campo">
+          <span>Atividade sugerida</span>
+          <input type="text" id="tri-leitor-texto" maxlength="300" required placeholder="O que precisa ser feito" />
+        </label>
+        <label class="tri-campo">
+          <span>Responsável</span>
+          <input type="text" id="tri-leitor-resp" maxlength="100" placeholder="Opcional" />
+        </label>
+        <label class="tri-campo">
+          <span>Prazo explícito</span>
+          <input type="date" id="tri-leitor-prazo" />
+        </label>
+      </div>
+      <div class="tri-leitor__form-acoes">
+        <button type="button" class="btn btn--texto" id="tri-leitor-cancelar">Cancelar</button>
+        <button type="submit" class="btn btn--primario" id="tri-leitor-salvar">Salvar sugestão na Triagem</button>
+      </div>
+    </form>
+    <div class="leitor__texto tri-leitor__corpo" id="tri-leitor-corpo"></div>
+    <div class="tri-leitor__rodape" id="tri-leitor-mais-wrap" hidden>
+      <button type="button" class="btn btn--ghost" id="tri-leitor-mais">Carregar mais texto</button>
+    </div>
+  </dialog>
+
+  <!-- Confirmação -->
+  <dialog id="dlg-confirma" class="modal modal--curto" aria-labelledby="confirma-titulo">
+    <form method="dialog" class="modal__form">
+      <h2 class="modal__titulo" id="confirma-titulo">Confirmar</h2>
+      <p class="modal__sub" id="confirma-texto"></p>
+      <div class="modal__acoes">
+        <button type="button" class="btn btn--ghost" id="confirma-nao">Voltar</button>
+        <button type="button" class="btn btn--primario" id="confirma-sim">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Navegação inferior (celular) -->
+  <nav class="nav-mobile" id="nav-mobile" aria-label="Navegação principal">
+    <button type="button" data-visao="board">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/></svg>
+      <span>Quadro</span>
+    </button>
+    <button type="button" data-visao="hoje">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>
+      <span>Hoje</span>
+    </button>
+    <button type="button" data-visao="triagem">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M8 3v4M16 3v4"/></svg>
+      <span>Triagem</span><i class="nav-mobile__dot" id="badge-triagem-m" hidden>0</i>
+    </button>
+    <button type="button" data-visao="delegadas">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M17.5 14.5c2.1.7 3.5 2.4 3.5 5.5"/></svg>
+      <span>Delegadas</span><i class="nav-mobile__dot" id="badge-delegadas-m" hidden>0</i>
+    </button>
+    <button type="button" id="btn-mais" aria-controls="lateral" aria-expanded="false">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>
+      <span>Mais</span>
+    </button>
+  </nav>
+
+  <!-- Sessão expirada: login por cima, sem perder a tela -->
+  <dialog id="dlg-sessao" class="modal modal--curto" aria-labelledby="sessao-titulo" aria-describedby="sessao-sub">
+    <form id="form-sessao" class="modal__form" method="dialog">
+      <h2 class="modal__titulo" id="sessao-titulo">Sua sessão expirou</h2>
+      <p class="modal__sub" id="sessao-sub">Entre de novo para continuar. O que estava aberto fica como está.</p>
+      <label class="campo">
+        <span class="campo__rotulo">Usuário</span>
+        <input type="text" id="s-usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required />
+      </label>
+      <label class="campo">
+        <span class="campo__rotulo">Senha</span>
+        <input type="password" id="s-senha" autocomplete="current-password" required />
+      </label>
+      <label class="chk"><input type="checkbox" id="s-manter" checked /> Manter conectado</label>
+      <p class="modal__erro" id="sessao-erro" role="alert" hidden></p>
+      <div class="modal__acoes">
+        <a class="btn btn--ghost" href="/login?expirou=1">Ir para a tela de login</a>
+        <button type="submit" class="btn btn--primario" id="btn-sessao">Entrar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Sem conexão: aviso discreto; as mudanças esperam a rede voltar -->
+  <div class="faixa-rede" id="faixa-rede" role="status" aria-live="polite" hidden>
+    <span class="faixa-rede__ponto" aria-hidden="true"></span>
+    <span>Sem conexão. O que você mexer agora vai quando a internet voltar.</span>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+</body>
+</html>

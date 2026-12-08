@@ -1,0 +1,15 @@
+[Unit]
+Description=Kanban de Atividades
+After=network.target
+
+[Service]
+User=kanban
+WorkingDirectory=/opt/kanban
+EnvironmentFile=/opt/kanban/.env
+ExecStart=/opt/kanban/.venv/bin/python run_local.py
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,423 @@
+/* =========================================================================
+   Kit de microanimações da casa (prefixo mk-)
+   Código próprio, escrito do zero. Ideia de catálogo inspirada no Kinetics
+   (kinetics.colorion.co), que não tem licença: nada foi copiado de lá.
+
+   Regras que este arquivo cumpre:
+   - só transform e opacity, exceto o sublinhado (background-size, pinta
+     só o próprio texto) e a sanfona (grid-template-rows, padrão da casa)
+   - sem bounce e sem passar do ponto final
+   - prefers-reduced-motion desliga o movimento e mantém o estado final
+   - sem JS, tudo aparece e funciona (o JS só enriquece)
+
+   Para aplicar a marca do cliente, sobrescreva os tokens --mk-* no :root
+   da página. Nunca edite as cores aqui dentro.
+   ========================================================================= */
+
+:root {
+  /* cor: neutro de propósito, a página do cliente sobrescreve */
+  --mk-ink: #1d1f22;
+  --mk-muted: #5f6368;
+  --mk-surface: #ffffff;
+  --mk-line: #c9ccd1;
+  --mk-accent: #1d1f22;
+  --mk-accent-ink: #ffffff;
+  --mk-success: #1f7a4d;
+  --mk-danger: #b3261e;
+  --mk-shine: rgba(255, 255, 255, 0.35);
+
+  /* forma */
+  --mk-radius: 10px;
+
+  /* tempo */
+  --mk-dur-fast: 150ms;
+  --mk-dur: 300ms;
+  --mk-dur-enter: 500ms;
+  --mk-stagger: 60ms;
+
+  /* curvas: desaceleram, nunca quicam */
+  --mk-ease-out: cubic-bezier(0.25, 1, 0.5, 1);
+  --mk-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* utilitário: texto só para leitor de tela */
+.mk-sr {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* -------------------------------------------------------------------------
+   1. Contador  [data-mk-count]
+   O número final já está no HTML. O JS anima de 0 até ele ao entrar na tela.
+   ------------------------------------------------------------------------- */
+.mk-count {
+  font-variant-numeric: tabular-nums;
+}
+/* o JS cria spans dentro do número: blindar contra regra genérica de span */
+.mk-count > span[aria-hidden] {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  display: inline;
+}
+
+/* -------------------------------------------------------------------------
+   2. Brilho no botão  .mk-shine  (+ .mk-shine--auto para repetir sozinho)
+   ------------------------------------------------------------------------- */
+.mk-shine {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.mk-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    105deg,
+    transparent 30%,
+    var(--mk-shine) 50%,
+    transparent 70%
+  );
+  transform: translateX(-110%);
+  pointer-events: none;
+}
+.mk-shine:hover::after,
+.mk-shine:focus-visible::after {
+  transform: translateX(110%);
+  transition: transform 700ms var(--mk-ease-out);
+}
+.mk-shine--auto::after {
+  animation: mk-shine-sweep 6s var(--mk-ease-in-out) 2s infinite;
+}
+@keyframes mk-shine-sweep {
+  0%   { transform: translateX(-110%); }
+  12%  { transform: translateX(110%); }
+  100% { transform: translateX(110%); }
+}
+
+/* -------------------------------------------------------------------------
+   3. Botão magnético  [data-mk-magnet]
+   O JS escreve --mk-mx e --mk-my. Só liga com mouse de verdade.
+   ------------------------------------------------------------------------- */
+[data-mk-magnet] {
+  transform: translate3d(var(--mk-mx, 0px), var(--mk-my, 0px), 0);
+}
+
+/* -------------------------------------------------------------------------
+   4. Etiqueta flutuante  .mk-field
+   <div class="mk-field"><input id placeholder=" "><label for></label></div>
+   O placeholder precisa ser um espaço: é ele que diz se o campo está vazio.
+   ------------------------------------------------------------------------- */
+.mk-field {
+  position: relative;
+}
+.mk-field input,
+.mk-field textarea,
+.mk-field select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 1.45rem 0.9rem 0.55rem;
+  font: inherit;
+  color: var(--mk-ink);
+  background: var(--mk-surface);
+  border: 1px solid var(--mk-line);
+  border-radius: var(--mk-radius);
+  transition: border-color var(--mk-dur-fast) var(--mk-ease-out),
+    box-shadow var(--mk-dur-fast) var(--mk-ease-out);
+}
+.mk-field textarea {
+  min-height: 7rem;
+  resize: vertical;
+}
+.mk-field label {
+  position: absolute;
+  left: 0.9rem;
+  top: 1rem;
+  color: var(--mk-muted);
+  pointer-events: none;
+  transform-origin: left top;
+  transition: transform var(--mk-dur) var(--mk-ease-out),
+    color var(--mk-dur-fast) var(--mk-ease-out);
+}
+.mk-field input:focus,
+.mk-field textarea:focus,
+.mk-field select:focus {
+  outline: none;
+  border-color: var(--mk-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mk-accent) 22%, transparent);
+}
+.mk-field input:focus + label,
+.mk-field input:not(:placeholder-shown) + label,
+.mk-field textarea:focus + label,
+.mk-field textarea:not(:placeholder-shown) + label,
+.mk-field select + label {
+  transform: translateY(-0.62rem) scale(0.78);
+}
+.mk-field input:focus + label,
+.mk-field textarea:focus + label,
+.mk-field select:focus + label {
+  color: var(--mk-accent);
+}
+
+/* -------------------------------------------------------------------------
+   5. Estados do envio  [data-mk-submit]
+   data-state = "idle" | "loading" | "done" | "error"
+   Troque pelo JS: MK.submitState(botao, "loading")
+   ------------------------------------------------------------------------- */
+[data-mk-submit] {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}
+[data-mk-submit] > .mk-submit__label,
+[data-mk-submit] > .mk-submit__icon {
+  grid-area: 1 / 1;
+  transition: opacity var(--mk-dur-fast) var(--mk-ease-out),
+    transform var(--mk-dur) var(--mk-ease-out);
+}
+[data-mk-submit] > .mk-submit__icon {
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transform: scale(0.6);
+}
+[data-mk-submit] svg {
+  width: 1.25em;
+  height: 1.25em;
+  overflow: visible;
+}
+[data-mk-submit] .mk-spin,
+[data-mk-submit] .mk-check,
+[data-mk-submit] .mk-cross {
+  display: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+[data-mk-submit][data-state="loading"],
+[data-mk-submit][data-state="done"],
+[data-mk-submit][data-state="error"] {
+  pointer-events: none;
+}
+[data-mk-submit][data-state="loading"] > .mk-submit__label,
+[data-mk-submit][data-state="done"] > .mk-submit__label,
+[data-mk-submit][data-state="error"] > .mk-submit__label {
+  opacity: 0;
+  transform: translateY(-0.35em);
+}
+[data-mk-submit][data-state="loading"] > .mk-submit__icon,
+[data-mk-submit][data-state="done"] > .mk-submit__icon,
+[data-mk-submit][data-state="error"] > .mk-submit__icon {
+  opacity: 1;
+  transform: none;
+}
+[data-mk-submit][data-state="loading"] .mk-spin {
+  display: block;
+  stroke-dasharray: 42 100;
+  transform-origin: 50% 50%;
+  animation: mk-spin 800ms linear infinite;
+}
+[data-mk-submit][data-state="done"] {
+  background-color: var(--mk-success);
+  border-color: var(--mk-success);
+}
+[data-mk-submit][data-state="error"] {
+  background-color: var(--mk-danger);
+  border-color: var(--mk-danger);
+}
+[data-mk-submit][data-state="done"] .mk-check,
+[data-mk-submit][data-state="error"] .mk-cross {
+  display: block;
+  stroke-dasharray: 30;
+  stroke-dashoffset: 30;
+  animation: mk-draw var(--mk-dur-enter) var(--mk-ease-out) forwards;
+}
+@keyframes mk-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes mk-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+/* -------------------------------------------------------------------------
+   6. Entrada em cascata  [data-mk-reveal]
+   Os filhos diretos entram um depois do outro. Sem JS, tudo já está visível.
+   O JS só esconde o que ainda está ABAIXO da tela no carregamento.
+   ------------------------------------------------------------------------- */
+[data-mk-reveal].mk-armed > * {
+  opacity: 0;
+  transform: translateY(14px);
+}
+[data-mk-reveal].mk-armed.mk-in > * {
+  opacity: 1;
+  transform: none;
+  transition: opacity var(--mk-dur-enter) var(--mk-ease-out),
+    transform var(--mk-dur-enter) var(--mk-ease-out);
+  transition-delay: calc(var(--mk-i, 0) * var(--mk-stagger));
+}
+
+/* -------------------------------------------------------------------------
+   7. Sublinhado desenhado  .mk-underline
+   Quebra de linha no celular funciona (background-size, não ::after).
+   Desenha ao entrar na tela; em link, desenha no hover (no toque, já vem pronto).
+   .mk-underline--marker vira marca-texto atrás da parte de baixo das letras.
+   ------------------------------------------------------------------------- */
+.mk-underline {
+  --mk-ul-color: currentColor;
+  --mk-ul-size: 0.07em;
+  background-image: linear-gradient(var(--mk-ul-color), var(--mk-ul-color));
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 100% var(--mk-ul-size);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding-bottom: 0.08em;
+  color: inherit;
+  text-decoration: none;
+}
+.mk-underline--accent {
+  --mk-ul-color: var(--mk-accent);
+}
+.mk-underline--marker {
+  --mk-ul-color: color-mix(in srgb, var(--mk-accent) 22%, transparent);
+  --mk-ul-size: 0.42em;
+  background-position: 0 88%;
+  padding: 0 0.08em;
+}
+.mk-js .mk-underline.mk-armed,
+.mk-js a.mk-underline {
+  background-size: 0% var(--mk-ul-size);
+}
+/* a transição só vale ao desenhar: armar não pode "desdesenhar" na tela */
+.mk-js .mk-underline.mk-armed.mk-in,
+.mk-js a.mk-underline.mk-ready {
+  transition: background-size 650ms var(--mk-ease-out);
+}
+.mk-js .mk-underline.mk-armed.mk-in,
+.mk-js a.mk-underline:hover,
+.mk-js a.mk-underline:focus-visible {
+  background-size: 100% var(--mk-ul-size);
+}
+@media (hover: none) {
+  .mk-js a.mk-underline {
+    background-size: 100% var(--mk-ul-size);
+  }
+}
+
+/* -------------------------------------------------------------------------
+   8. Sanfona  details.mk-acc
+   <details class="mk-acc"><summary>Pergunta</summary>
+     <div class="mk-acc__body"><div class="mk-acc__inner">Resposta</div></div>
+   </details>
+   Sem JS, o <details> nativo abre e fecha sem animar. Com JS, anima.
+   ------------------------------------------------------------------------- */
+.mk-acc {
+  border-bottom: 1px solid var(--mk-line);
+}
+.mk-acc > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.1rem 0;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+  color: var(--mk-ink);
+}
+.mk-acc > summary::-webkit-details-marker {
+  display: none;
+}
+.mk-acc > summary:focus-visible {
+  outline: 2px solid var(--mk-accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.mk-acc > summary::after {
+  content: "";
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.2rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-25%) rotate(45deg);
+  transition: transform var(--mk-dur) var(--mk-ease-out);
+}
+.mk-acc.mk-open > summary::after,
+.mk-acc[open]:not(.mk-ready) > summary::after {
+  transform: translateY(25%) rotate(-135deg);
+}
+.mk-acc__body {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+.mk-acc.mk-ready > .mk-acc__body {
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--mk-dur) var(--mk-ease-out);
+}
+.mk-acc.mk-ready.mk-open > .mk-acc__body {
+  grid-template-rows: 1fr;
+}
+.mk-acc__inner {
+  min-height: 0;
+  overflow: hidden;
+}
+.mk-acc__inner > :first-child { margin-top: 0; }
+.mk-acc__inner > :last-child { padding-bottom: 1.1rem; margin-bottom: 0; }
+
+/* -------------------------------------------------------------------------
+   Movimento reduzido: estado final na hora, sem deslocamento.
+   A rodinha de carregando continua girando, só que devagar (é funcional).
+   ------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .mk-shine::after,
+  .mk-shine--auto::after {
+    animation: none;
+    transition: none;
+    display: none;
+  }
+  [data-mk-magnet] {
+    transform: none;
+  }
+  .mk-field label,
+  .mk-field input,
+  .mk-field textarea,
+  .mk-field select,
+  [data-mk-submit] > .mk-submit__label,
+  [data-mk-submit] > .mk-submit__icon,
+  .mk-acc > summary::after,
+  .mk-acc.mk-ready > .mk-acc__body {
+    transition: none;
+  }
+  [data-mk-submit][data-state="loading"] .mk-spin {
+    animation-duration: 2400ms;
+  }
+  [data-mk-submit][data-state="done"] .mk-check,
+  [data-mk-submit][data-state="error"] .mk-cross {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  [data-mk-reveal].mk-armed > *,
+  [data-mk-reveal].mk-armed.mk-in > * {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .mk-js .mk-underline.mk-armed,
+  .mk-js a.mk-underline {
+    background-size: 100% var(--mk-ul-size);
+    transition: none;
+  }
+}
