@@ -250,6 +250,28 @@ def _m9_cobrancas(conn):
     )
 
 
+def _m10_diario(conn):
+    # Somente estruturas novas. A versão anterior continua lendo todas as atividades.
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS recibos_comentario (
+            atividade_id INTEGER NOT NULL REFERENCES atividades(id),
+            chave TEXT NOT NULL,
+            comentario_id INTEGER NOT NULL REFERENCES comentarios(id),
+            PRIMARY KEY (atividade_id, chave)
+        )"""
+    )
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS foco_atividade (
+            atividade_id INTEGER NOT NULL REFERENCES atividades(id),
+            chave TEXT NOT NULL,
+            dia TEXT NOT NULL,
+            segundos INTEGER NOT NULL CHECK(segundos BETWEEN 1 AND 5400),
+            PRIMARY KEY (atividade_id, chave, dia)
+        )"""
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_foco_dia ON foco_atividade(dia)")
+
+
 MIGRACOES: List[Tuple[int, str, Callable[[sqlite3.Connection], None]]] = [
     (1, "colunas legadas (responsavel, data_checkin, prompt)", _m1_colunas_legadas),
     (2, "tabela sessoes", _m2_sessoes),
@@ -260,6 +282,7 @@ MIGRACOES: List[Tuple[int, str, Callable[[sqlite3.Connection], None]]] = [
     (7, "triagem: documentos, ações, vínculos e recibos", _m7_triagem_recibos),
     (8, "atividades: prompt_resumo, prompt_goal, prompt_modelos", _m8_prompt_partes),
     (9, "recibos de cobrança por atividade", _m9_cobrancas),
+    (10, "comentários sem repetição e tempo de foco por atividade", _m10_diario),
 ]
 VERSAO_ATUAL = MIGRACOES[-1][0]
 

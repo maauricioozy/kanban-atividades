@@ -1,7 +1,7 @@
 // Métricas. Módulo nativo (R8); a entrada é /static/app.js.
 import { LABELS_AGENCIA, estado } from "./estado.js";
 import { api, apiJSON } from "./api.js";
-import { $, clienteVisivel, el, escapar, fmtData, plural } from "./util.js";
+import { $, clienteVisivel, duracaoFoco, el, escapar, fmtData, plural } from "./util.js";
 import { labelColuna } from "./regras.js";
 import { mostrarVisao } from "./navegacao.js";
 import { TEXTO_FALHA_REDE, avisoCalmo, esqueletoPaineis, estadoVazio, iniciarDicas } from "./telas.js";
@@ -78,7 +78,7 @@ export function metStat(n, sub, label, primario, variacao) {
   if (variacao) w.appendChild(variacao);
   return w;
 }
-// Variação contra o período anterior. Queda em conclusão é o único caso que acende terracota.
+// Variação contra o período anterior. Queda em conclusão é o único caso que acende o âmbar.
 export function metVar(atual, anterior, quedaPesa) {
   if (anterior == null) return null;
   const dif = (atual || 0) - anterior;
@@ -102,11 +102,34 @@ export function renderMetricas(d, ant) {
   resumo.appendChild(metStat(r.melhor_dia || 0, "", "no dia de pico", false, ant && metVar(r.melhor_dia || 0, ant.melhor_dia, false)));
   cont.appendChild(resumo);
   cont.appendChild(el("p", "met-range", "Período: " + fmtData(d.de) + " a " + fmtData(d.ate) + (r.total ? ". Média de " + fmtNum(r.media_dia) + " por dia, mas o trabalho sai concentrado em " + plural(r.dias_com_conclusao || 0, "dia", "dias") + "." : "")));
-  if (!r.total && !criados) {
+  if (!r.total && !criados && !d.foco?.length) {
     estadoVazio(cont, "grafico", "Nada criado nem finalizado nesse período. Escolha um período maior para ver o ritmo.", ["Ver os últimos 90 dias", () => { const b = document.querySelector('#met-periodo [data-d="90"]'); if (b) b.click(); }]);
     return;
   }
   const grid = el("div", "met-grid met-cresce");
+  const ritmo = cabPainel("Produtividade por espaço", "Entregas, ciclo médio em dias corridos e foco registrado pelo cronômetro.", true);
+  const linhas = el("div", "ritmo-frentes");
+  for (const a of d.por_agencia || []) {
+    if (d.agencia && a.agencia !== d.agencia) continue;
+    const linha = el("div");
+    linha.append(el("b", "", LABELS_AGENCIA[a.agencia]), el("strong", "", plural(a.total, "entrega", "entregas")),
+      el("span", "", a.ciclo_dias == null ? "Sem ciclo medido" : fmtNum(a.ciclo_dias) + " d de ciclo · " + a.com_inicio + " com início"),
+      el("span", "", a.foco_segundos ? duracaoFoco(a.foco_segundos) + " de foco" : "Sem foco registrado"));
+    linhas.append(linha);
+  }
+  ritmo.append(linhas);
+  if (d.foco?.length) {
+    const lista = el("details", "lista-tempo");
+    lista.append(el("summary", "", "Tempo por atividade · " + d.foco.length));
+    for (const a of d.foco) {
+      const linha = el("div");
+      linha.append(el("span", "", [LABELS_AGENCIA[a.agencia], clienteVisivel(a.cliente), a.titulo].filter(Boolean).join(" · ")),
+        el("b", "", duracaoFoco(a.segundos)));
+      lista.append(linha);
+    }
+    ritmo.append(lista);
+  }
+  grid.append(ritmo);
   if (es.length) grid.appendChild(metPainelEntradaSaida(es));
   grid.appendChild(metPainelBarras(d));
   grid.appendChild(metPainelAgencia(d));
@@ -312,7 +335,7 @@ export function metPainelColuna(tpc) {
   else if (tpc && typeof tpc === "object") itens = Object.keys(tpc).map((k) => ({ estado: k, dias: tpc[k] && typeof tpc[k] === "object" ? tpc[k].media_dias : tpc[k], n: tpc[k] && tpc[k].n }));
   itens = itens.filter((x) => x && x.dias != null);
   if (!itens.length) {
-    estadoVazio(p, "ciclo", "Ainda sem histórico suficiente. O quadro registra cada movimento desde 29/09/2026; em algumas semanas este painel mostra onde os cards param.", null, true);
+    estadoVazio(p, "ciclo", "Ainda sem histórico suficiente. Em algumas semanas este painel mostra onde os cards param.", null, true);
     return p;
   }
   const max = Math.max(1, ...itens.map((x) => x.dias || x.media_dias || 0));

@@ -85,7 +85,7 @@ def rodar():
             p.wait_for_timeout(700)
 
             cont = p.inner_text(".coluna--em_execucao .coluna__contador")
-            ok(cont == "3 de 3", "contador mostra 3 de 3", cont)
+            ok(cont == "3/3", "contador mostra 3 de 3", cont)
             ok(p.locator(".coluna--em_execucao.is-cheia").count() == 1, "coluna cheia marcada")
             p.screenshot(path=str(PRINTS / "trava-quadro-cheio.png"))
 
@@ -113,7 +113,7 @@ def rodar():
             ok(estado_de(quer) == "em_execucao", "card entrou em execução", estado_de(quer))
             ok(estado_de(ocupa[1]) == "banco", "o escolhido saiu para o Banco", estado_de(ocupa[1]))
             cont = p.inner_text(".coluna--em_execucao .coluna__contador")
-            ok(cont == "3 de 3", "contador segue 3 de 3 depois da troca", cont)
+            ok(cont == "3/3", "contador segue 3 de 3 depois da troca", cont)
             comentarios = api("GET", f"/api/atividades/{ocupa[1]}")[1].get("comentarios", [])
             ok(any("dar a vaga" in c["texto"] for c in comentarios), "comentário automático no card que saiu")
 
@@ -137,7 +137,7 @@ def rodar():
             p.click("#btn-salvar")
             p.wait_for_timeout(900)
             txt = p.inner_text("#dlg-card")
-            ok("mudou em outra aba" in txt, "versão velha é avisada no drawer")
+            ok("mudou enquanto você editava" in txt, "versão velha é avisada no drawer")
             ok("Atualizei aqui: Prioridade" in txt, "campo que só a outra aba mudou é atualizado no drawer")
             ok(p.input_value("#f-titulo").endswith(f"editado E2E {SUF}"), "o que foi digitado continua no drawer")
             p.screenshot(path=str(PRINTS / "trava-duas-abas.png"))

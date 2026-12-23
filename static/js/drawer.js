@@ -1,9 +1,9 @@
 // Drawer de criar e editar, copiar, leitor e cadastro de cliente. Módulo nativo (R8); a entrada é /static/app.js.
 import { COLUNAS_PADRAO, LABELS_AGENCIA, MENOS_MOVIMENTO, estado, responsaveis } from "./estado.js";
 import { api, apiJSON } from "./api.js";
-import { $, el, fmtData, fmtDataHora, plural, toast } from "./util.js";
+import { $, duracaoFoco, el, fmtData, fmtDataHora, plural, toast } from "./util.js";
 import { atualizarDatalist, bancoAgendado, colunas, ehWip, escolherTroca, labelColuna, popularSelectClientes } from "./regras.js";
-import { carregarBoard, comemorarConclusao } from "./quadro.js";
+import { carregarBoard, comemorarConclusao, oferecerDesfazer } from "./quadro.js";
 import { esqueletoLista } from "./telas.js";
 import { confirmar } from "./modais.js";
 import { abrirHoje } from "./hoje.js";
@@ -154,7 +154,7 @@ export function abrirNova() {
   $("form-card").reset();
   fecharEdicaoPartes();
   const agVisiveis = Object.keys(LABELS_AGENCIA).filter((ag) => !estado.filtros.ocultas.includes(ag));
-  const ag = agVisiveis.length === 1 ? agVisiveis[0] : Object.keys(LABELS_AGENCIA)[0];
+  const ag = agVisiveis.length === 1 ? agVisiveis[0] : "";
   $("f-agencia").value = ag;
   atualizarDatalist(ag);
   $("f-cliente").value = "";
@@ -171,6 +171,8 @@ export function abrirNova() {
   abrirSanfona($("acc-prompt"), false);
   atualizarPrevias();
   atualizarBotaoCadastrar();
+  $("diario-detalhe").hidden = true;
+  prepararRascunho();
   $("dlg-card").showModal();
   setTimeout(() => $("f-titulo").focus(), 50);
 }
@@ -178,8 +180,12 @@ export async function abrirEdicao(id, preCarregada) {
   let a = preCarregada;
   try { a = await apiJSON("/api/atividades/" + id); }
   catch (e) { if (!a) { toast("Não consegui abrir a atividade: " + e.message, "erro"); return; } }
+  montarEdicao(id, a);
+}
+function montarEdicao(id, a, recuperar = true) {
   estado.editandoId = id;
   estado.cardEditado = a;
+  if (a.estado !== "em_execucao") window.focoAtividade?.encerrar(id);
   estado.eventosCarregados = null;
   prepararDrawer();
   $("dlg-card-titulo").textContent = "Editar atividade";
@@ -200,7 +206,7 @@ export async function abrirEdicao(id, preCarregada) {
   // Etapa editável nas colunas do quadro (dá para mover sem arrastar, até pelo teclado).
   const naColuna = COLUNAS_PADRAO.includes(a.estado);
   $("campo-estado").hidden = !naColuna;
-  if (naColuna) $("f-estado").value = a.estado;
+  $("f-estado").value = naColuna ? a.estado : "";
   atualizarRotuloPrazo();
   $("f-motivo").value = a.motivo_bloqueio || "";
   $("f-condicao").value = a.condicao_desbloqueio || "";
@@ -242,6 +248,13 @@ export async function abrirEdicao(id, preCarregada) {
   renderTimeline(a.comentarios || []);
   $("f-comentario").value = "";
   atualizarBotaoCadastrar();
+  const det = $("diario-detalhe");
+  det.hidden = !(a.foco_segundos || a.estado === "travada");
+  det.textContent = [
+    a.estado === "travada" && "Prazo " + (fmtData(a.previsao_conclusao) || "em aberto") + "  ·  Revisão " + fmtData(a.data_revisao),
+    a.foco_segundos > 0 && "Tempo de foco " + duracaoFoco(a.foco_segundos),
+  ].filter(Boolean).join("  ·  ");
+  prepararRascunho(recuperar);
   if (!$("dlg-card").open) $("dlg-card").showModal();
   ajustarAlturasDrawer();
 }
@@ -353,7 +366,7 @@ export async function carregarHistorico() {
     const r = await apiJSON("/api/atividades/" + estado.editandoId + "/eventos");
     const evs = Array.isArray(r) ? r : (r.itens || r.eventos || []);
     lista.innerHTML = "";
-    if (!evs.length) { lista.appendChild(el("div", "coment coment--auto", "Sem histórico registrado. O quadro registra cada mudança desde 29/09/2026.")); return; }
+    if (!evs.length) { lista.appendChild(el("div", "coment coment--auto", "Sem histórico registrado.")); return; }
     evs.forEach((ev) => {
       const row = el("div", "evento");
       const q = el("span", "evento__quando", fmtDataHora(ev.quando));
@@ -371,6 +384,8 @@ export async function carregarHistorico() {
 
 export async function salvarCard(ev) {
   ev.preventDefault();
+  if (ocupado) return;
+  if (!$("f-agencia").value) { mostrarErroDrawer("Escolha o espaço desta atividade.", $("f-agencia")); return; }
   limparErroDrawer();
   const btn = $("btn-salvar");
   const titulo = $("f-titulo").value.trim();
@@ -403,6 +418,9 @@ export async function salvarCard(ev) {
     mostrarErroDrawer("Travada precisa de motivo, condição de desbloqueio e data de revisão.", faltando);
     return;
   }
+  const antes = lerFormulario();
+  guardarRascunho();
+  travarEdicao(true);
   if (window.MK) window.MK.submitState(btn, "loading");
   try {
     if (estado.editandoId == null) {
@@ -418,31 +436,57 @@ export async function salvarCard(ev) {
         base.data_checkin = $("f-checkin").value || null;
       }
       const corpo = { campos: camposQueMudaram(a, base), versao: a.atualizado_em || null };
+      if (antes.comentario.trim()) {
+        corpo.comentario = antes.comentario.trim();
+        corpo.chave_comentario = chaveTexto(corpo.comentario);
+        guardarRascunho();
+      }
       const mudouEtapa = !$("campo-estado").hidden && etapa !== a.estado;
       if (mudouEtapa) corpo.mover = { estado: etapa };
       const r = await pedirSalvar(estado.editandoId, corpo, titulo);
       if (r === null) {
+        travarEdicao(false);
         // Cancelou a troca: nada foi gravado, o drawer continua aberto.
         if (window.MK) window.MK.submitState(btn, "idle");
         mostrarErroDrawer("Nada foi salvo. Em execução continua cheia: escolha outra etapa ou um card para trocar.", $("f-estado"));
         return;
       }
-      if (mudouEtapa && etapa === "finalizada") comemorarConclusao({}, a.estado);
-      estado.msgSalvo = "Atividade salva." + (r.aviso ? " " + r.aviso : "");
+      if (r.repetida && (Object.keys(camposQueMudaram(r, corpo.campos)).length || (mudouEtapa && etapa !== r.estado))) {
+        $("f-comentario").value = "";
+        recibo = null;
+        await versaoVelhaNoDrawer();
+        travarEdicao(false);
+        guardarRascunho();
+        if (window.MK) window.MK.submitState(btn, "idle");
+        mostrarErroDrawer("O comentário anterior foi recuperado. Confira as alterações restantes e salve novamente.");
+        return;
+      }
+      if (mudouEtapa && etapa === "finalizada") {
+        comemorarConclusao({}, a.estado);
+        estado.desfazerDrawer = { a, r };
+      }
+      estado.msgSalvo = (corpo.comentario ? "Atividade e comentário salvos." : "Atividade salva.") + (r.aviso ? " " + r.aviso : "");
     }
     // Lembrete futuro no Banco sai do quadro até a data: avisa, para o card não parecer perdido.
     const etapaFinal = estado.editandoId == null || !$("campo-estado").hidden ? etapa : (estado.cardEditado || {}).estado;
     if (etapaFinal === "banco" && bancoAgendado({ estado: "banco", previsao_conclusao: previsao })) {
-      estado.msgSalvo += " Fica fora do quadro até " + fmtData(previsao) + " (veja em \"agendados\", no topo).";
+      estado.msgSalvo += " Fica fora do quadro até " + fmtData(previsao) + " (veja os agendados em Filtros).";
     }
     if (window.MK) window.MK.submitState(btn, "done");
+    removerRascunho();
     setTimeout(async () => {
+      travarEdicao(false);
       if ($("dlg-card").open) $("dlg-card").close();
-      toast(estado.msgSalvo);
+      if (estado.desfazerDrawer) {
+        const { a, r } = estado.desfazerDrawer;
+        estado.desfazerDrawer = null;
+        oferecerDesfazer(a, r, estado.msgSalvo);
+      } else toast(estado.msgSalvo);
       await recarregarModo();
     }, MENOS_MOVIMENTO ? 0 : 450);
   } catch (e) {
     if (window.MK) window.MK.submitState(btn, "error");
+    travarEdicao(false);
     if (e.status === 409 && e.corpo && e.corpo.erro === "versao_velha") await versaoVelhaNoDrawer();
     else mostrarErroDrawer("Não consegui salvar: " + e.message);
     setTimeout(() => { if (window.MK) window.MK.submitState(btn, "idle"); }, 2200);
@@ -469,20 +513,28 @@ export async function pedirSalvar(id, corpo, titulo) {
 }
 // R6: o card mudou em outra aba. Atualiza a base, mantém o que o Dono digitou e diz o que mudou lá.
 export async function versaoVelhaNoDrawer() {
-  const velho = estado.cardEditado || {};
+  const id = estado.editandoId;
+  const anterior = estado.cardEditado;
   let novo = null;
-  try { novo = await apiJSON("/api/atividades/" + estado.editandoId); } catch (e) {}
-  if (!novo) { mostrarErroDrawer("Este card mudou em outra aba e não consegui recarregar. Feche e abra de novo."); return; }
-  estado.cardEditado = novo;
-  const txt = (v) => String(v == null ? "" : v).trim();
+  try { novo = await apiJSON("/api/atividades/" + id); } catch {}
+  if (!$("dlg-card").open || anterior !== estado.cardEditado || estado.editandoId !== id) return;
+  if (!novo) { mostrarErroDrawer("Este cartão mudou e não consegui recarregar. Feche e abra de novo."); return; }
+  // Recriar os controles e a base de descarte com a versão salva. Reaplicar só o que foi digitado.
+  const meus = camposQueMudaram(baseRascunho, lerFormulario());
+  const anteriorRecibo = recibo;
   const mudouLa = [], osDois = [];
-  Object.keys(CAMPOS_FORM).forEach((k) => {
-    if (txt(velho[k]) === txt(novo[k])) return;
-    const campo = CAMPOS_FORM[k];
-    if (txt(campo.ler()) === txt(velho[k])) { campo.escrever(novo[k]); mudouLa.push(NOMES_CAMPO[k] || k); }
-    else osDois.push(NOMES_CAMPO[k] || k);
-  });
-  let msg = "Este card mudou em outra aba enquanto você editava.";
+  for (const k of [...Object.keys(CAMPOS_FORM), "estado"]) {
+    if (anterior[k] === novo[k]) continue;
+    const destino = k !== "estado" && Object.hasOwn(meus, k) && meus[k] !== novo[k] ? osDois : mudouLa;
+    destino.push(k === "estado" ? "etapa" : NOMES_CAMPO[k] || k);
+  }
+  if (!COLUNAS_PADRAO.includes(novo.estado) || anterior.estado !== novo.estado) delete meus.estado;
+  montarEdicao(id, novo, false);
+  preencher(meus);
+  recibo = anteriorRecibo;
+  guardarRascunho();
+  let msg = "Este cartão mudou enquanto você editava.";
+  if (anterior.estado !== novo.estado) msg += " A etapa atual foi mantida (" + (labelColuna(novo.estado) || novo.estado) + ").";
   if (mudouLa.length) msg += " Atualizei aqui: " + mudouLa.join(", ") + ".";
   if (osDois.length) msg += " Você e a outra aba mexeram em " + osDois.join(", ") + ": ao salvar, vale o seu.";
   mostrarErroDrawer(msg + " O que você digitou continua aqui: confira e salve de novo.");
@@ -498,16 +550,115 @@ export const CAMPOS_FORM = {
   responsavel: _campoTexto("f-responsavel"), data_checkin: _campoTexto("f-checkin"),
   prioridade: { ler: () => estado.prioridadeForm, escrever: (v) => setPrioridadeForm(v || "P4") },
 };
+// Alterações da aba sobrevivem a recargas. Nunca gravar um formulário inteiro por cima de outro cartão.
+let baseRascunho, chaveRascunho, recibo, ocupado = false;
+const camposLocais = { ...CAMPOS_FORM, estado: _campoTexto("f-estado"), comentario: _campoTexto("f-comentario") };
+function lerFormulario() {
+  return Object.fromEntries(Object.entries(camposLocais).map(([k, c]) => [k, c.ler()]));
+}
+function chaveTexto(texto) {
+  if (!recibo || recibo.texto !== texto) recibo = { texto, chave: crypto.randomUUID() };
+  return recibo.chave;
+}
+function travarEdicao(v) {
+  ocupado = v;
+  $("form-card").inert = v;
+  $("form-card").setAttribute("aria-busy", String(v));
+}
+function removerRascunho() {
+  try { sessionStorage.removeItem(chaveRascunho); } catch {}
+  $("aviso-rascunho").hidden = true;
+  recibo = null;
+}
+function guardarRascunho() {
+  if (!baseRascunho || !$("dlg-card").open) return true;
+  const campos = camposQueMudaram(baseRascunho, lerFormulario());
+  if (!Object.keys(campos).length) { removerRascunho(); return true; }
+  $("aviso-rascunho").hidden = false;
+  try {
+    sessionStorage.setItem(chaveRascunho, JSON.stringify({ campos, recibo, versao: estado.cardEditado?.atualizado_em }));
+    $("status-rascunho").textContent = "Rascunho nesta aba";
+    return true;
+  } catch {
+    $("status-rascunho").textContent = "Sem espaço para o rascunho. Salve antes de fechar.";
+    return false;
+  }
+}
+function preencher(campos) {
+  for (const [k,v] of Object.entries(campos)) {
+    if (k === "estado" && $("campo-estado").hidden) continue;
+    if (Object.hasOwn(camposLocais, k)) camposLocais[k].escrever(v);
+  }
+  atualizarDatalist($("f-agencia").value);
+  atualizarBotaoCadastrar();
+  atualizarRotuloPrazo();
+  atualizarBlocoBloqueio();
+  atualizarPrevias();
+  ajustarAlturasDrawer();
+}
+function prepararRascunho(recuperar = true) {
+  baseRascunho = lerFormulario();
+  chaveRascunho = "kanban-rascunho:" + (estado.editandoId ?? "nova");
+  recibo = null;
+  $("aviso-rascunho").hidden = true;
+  if (!recuperar) return;
+  let salvo;
+  try { salvo = JSON.parse(sessionStorage.getItem(chaveRascunho)); } catch {}
+  if (!salvo?.campos) return;
+  preencher(salvo.campos);
+  recibo = salvo.recibo;
+  $("aviso-rascunho").hidden = false;
+  $("status-rascunho").textContent = salvo.versao !== estado.cardEditado?.atualizado_em
+    ? "O cartão mudou. Confira o rascunho recuperado antes de salvar." : "Rascunho recuperado";
+}
+export function ligarRascunhos() {
+  const form = $("form-card");
+  for (const tipo of ["input", "change"]) form.addEventListener(tipo, guardarRascunho);
+  form.addEventListener("click", e => {
+    if (e.target.closest(".prio-opt, #atalhos-data button")) guardarRascunho();
+  });
+  form.addEventListener("keyup", e => { if (e.target.closest(".prio-opt")) guardarRascunho(); });
+  $("descartar-rascunho").addEventListener("click", async () => {
+    if (await confirmar("Descartar rascunho?", "O cartão salvo permanece igual.", "Descartar")) {
+      preencher(baseRascunho);
+      limparErroDrawer();
+      removerRascunho();
+    }
+  });
+  window.addEventListener("pagehide", () => { if (!estado.saindo && !ocupado) guardarRascunho(); });
+}
+export async function fecharComRascunho() {
+  if (ocupado) return;
+  const guardado = guardarRascunho();
+  if (!guardado && !await confirmar("Fechar sem salvar?", "O navegador não conseguiu guardar seu texto.", "Fechar e perder alterações")) return;
+  if (guardado && !$("aviso-rascunho").hidden) toast("Rascunho guardado nesta aba. Reabra para continuar.");
+  $("dlg-card").close();
+}
 export async function comentar() {
   const txt = $("f-comentario").value.trim();
-  if (!txt || estado.editandoId == null) return;
+  const id = estado.editandoId;
+  if (ocupado || !txt || id == null) return;
+  const chave = chaveTexto(txt);
+  guardarRascunho();
+  travarEdicao(true);
   try {
-    await apiJSON("/api/atividades/" + estado.editandoId + "/comentarios", { method: "POST", body: JSON.stringify({ texto: txt }) });
-    const a = await apiJSON("/api/atividades/" + estado.editandoId);
-    renderTimeline(a.comentarios || []);
+    const item = await apiJSON("/api/atividades/" + id + "/comentarios", { method: "POST", body: JSON.stringify({ texto: txt, chave }) });
     $("f-comentario").value = "";
+    recibo = null;
+    guardarRascunho();
+    const comentarios = estado.cardEditado.comentarios || [];
+    if (!comentarios.some(c => c.id === item.id)) comentarios.push(item);
+    estado.cardEditado.comentarios = comentarios;
+    renderTimeline(comentarios);
     limparErroDrawer();
+    // Conferir a versão nova no Salvar protege as edições paralelas.
+    const novo = await apiJSON("/api/atividades/" + id).catch(() => null);
+    if (novo && Object.keys(CAMPOS_FORM).every(k => novo[k] === estado.cardEditado[k]) && novo.estado === estado.cardEditado.estado) {
+      estado.cardEditado = novo;
+      renderTimeline(novo.comentarios || []);
+    }
   } catch (e) { mostrarErroDrawer("Não consegui comentar: " + e.message); }
+  finally { travarEdicao(false); }
 }
 export async function cancelarAtividade() {
   fecharMenuAcoes();
@@ -552,10 +703,10 @@ export function fecharMenuAcoes() {
 export async function recarregarModo() {
   if (estado.modo === "arquivadas") await carregarArquivadas();
   else if (estado.modo === "delegadas") await carregarDelegadas();
-  else if (estado.modo === "hoje") await abrirHoje();
+  else if (estado.modo === "hoje") return abrirHoje();
   else if (estado.modo === "recorrencias") await carregarRecorrencias();
   else if (estado.modo === "metricas") await carregarMetricas();
-  else await carregarBoard();
+  else return carregarBoard();
   atualizarBadgeDelegadas();
 }
 
@@ -622,7 +773,7 @@ export function atualizarBotaoCadastrar() {
   const btn = $("btn-cadastrar-cliente");
   const nome = $("f-cliente").value.trim();
   const ag = $("f-agencia").value;
-  const novo = !clienteJaConhecido(nome, ag);
+  const novo = !!ag && !clienteJaConhecido(nome, ag);
   btn.hidden = !novo;
   if (novo) btn.textContent = 'Cadastrar "' + nome + '" em ' + (LABELS_AGENCIA[ag] || ag);
 }

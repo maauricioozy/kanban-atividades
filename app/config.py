@@ -7,6 +7,8 @@ producao (systemd), as variaveis vem do ambiente do servico e tem prioridade.
 import os
 import json
 import re
+import sqlite3
+from contextlib import closing
 from datetime import datetime, date, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -14,16 +16,12 @@ from zoneinfo import ZoneInfo
 # Raiz do projeto (pasta que contem a pasta app/)
 RAIZ = Path(__file__).resolve().parent.parent
 
-# Fuso horario de Brasilia para todas as datas e horas do sistema.
-FUSO = ZoneInfo("America/Sao_Paulo")
-
-
 def _carregar_dotenv() -> None:
     """Carrega um .env simples (chave=valor) se existir, sem sobrescrever o ambiente."""
     arq = RAIZ / ".env"
     if not arq.exists():
         return
-    for linha in arq.read_text(encoding="utf-8").splitlines():
+    for linha in arq.read_text(encoding="utf-8-sig").splitlines():
         linha = linha.strip()
         if not linha or linha.startswith("#") or "=" not in linha:
             continue
@@ -33,13 +31,17 @@ def _carregar_dotenv() -> None:
 
 _carregar_dotenv()
 
+# Fuso de todas as datas e horas do quadro, com nome da base IANA (ex.: Europe/Lisbon).
+FUSO = ZoneInfo(os.environ.get("KANBAN_FUSO", "America/Sao_Paulo"))
 
-ESPACOS = json.loads(os.environ.get("KANBAN_ESPACOS", '{"atlas":"Atlas","boreal":"Boreal","pessoal":"Pessoal"}'))
+ESPACOS = json.loads(os.environ.get("KANBAN_ESPACOS", '{"trabalho":"Trabalho","estudos":"Estudos","casa":"Casa"}'))
 if not isinstance(ESPACOS, dict) or not ESPACOS or any(
     not re.fullmatch(r"[a-z][a-z0-9_-]*", chave) or chave in {"data", "total", "__proto__", "constructor", "prototype"}
     or not isinstance(rotulo, str) or not rotulo.strip() for chave, rotulo in ESPACOS.items()
 ):
     raise ValueError("KANBAN_ESPACOS exige um objeto com identificadores e rótulos válidos.")
+# Pessoas para quem dá para delegar, na ordem em que aparecem na lista.
+EQUIPE = [x.strip() for x in os.environ.get("KANBAN_EQUIPE", "Ana, Bruno, Carla").split(",") if x.strip()]
 ESPACO_PADRAO = "pessoal" if "pessoal" in ESPACOS else next(iter(ESPACOS))
 DONO = os.environ.get("KANBAN_DONO", "dono").strip()
 if not re.fullmatch(r"[\w.-]+", DONO) or DONO.casefold() in {"basic", "sistema", "outro", "compartilhada", "definir"}:
@@ -96,11 +98,10 @@ CATALOGO_REVALIDAR_S = 6 * 3600
 
 
 def dev_trust_local() -> bool:
-    """So para desenvolvimento: libera requisicoes de loopback (127.0.0.1) sem login.
+    """Libera sem login os pedidos deste computador (veja auth.acesso_local).
 
-    Usado para abrir o quadro na ferramenta de preview local. NUNCA deve ser ativada
-    em producao: la o acesso vem por IP externo (nunca loopback) e esta variavel nao
-    e definida no servico systemd.
+    O run_local.py liga com --abrir ou --demo, no computador da própria pessoa.
+    Nunca ative em um servidor: atrás de um proxy, todo mundo pode chegar por loopback.
     """
     return os.environ.get("KANBAN_DEV_TRUST_LOCAL", "") == "1"
 
@@ -109,6 +110,21 @@ def dev_trust_local() -> bool:
 def caminho_db() -> Path:
     env = os.environ.get("KANBAN_DB")
     return Path(env) if env else RAIZ / "data" / "kanban.db"
+
+
+def espacos_com_cartoes() -> list[str]:
+    """Espaços que já aparecem nos cartões gravados. Eles continuam no quadro mesmo que saiam do .env."""
+    if not caminho_db().exists():
+        return []
+    try:
+        with closing(sqlite3.connect(caminho_db())) as c:
+            return [x for (x,) in c.execute("SELECT DISTINCT agencia FROM atividades ORDER BY agencia")]
+    except sqlite3.Error:
+        return []
+
+
+for _chave in espacos_com_cartoes():
+    ESPACOS.setdefault(_chave, _chave.capitalize())
 
 
 def caminho_clientes_yaml() -> Path | None:
@@ -149,7 +165,7 @@ def porta() -> int:
     return _int_env("KANBAN_PORT", 8060)
 
 
-# --- Datas e horas (sempre no fuso de Brasilia) ----------------------------
+# --- Datas e horas (sempre no fuso configurado) ----------------------------
 def agora() -> datetime:
     return datetime.now(FUSO)
 

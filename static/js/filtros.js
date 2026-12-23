@@ -35,7 +35,7 @@ export function contarFiltrosAtivos() {
 }
 export function atualizarFiltrosUI(qtd) {
   const f = estado.filtros;
-  const nPop = (f.cliente ? 1 : 0) + (f.prioridade ? 1 : 0) + (f.esconderConcluidas ? 1 : 0) + (f.semana ? 1 : 0) + (f.atrasadas ? 1 : 0) + (f.agendadas ? 1 : 0);
+  const nPop = (window.matchMedia("(max-width: 860px)").matches ? f.ocultas.length : 0) + (f.cliente ? 1 : 0) + (f.prioridade ? 1 : 0) + (f.esconderConcluidas ? 1 : 0) + (f.semana ? 1 : 0) + (f.atrasadas ? 1 : 0) + (f.agendadas ? 1 : 0);
   const btn = $("btn-filtros");
   btn.textContent = "Filtros" + (nPop ? " · " + nPop : "");
   btn.classList.toggle("is-ativo", nPop > 0);

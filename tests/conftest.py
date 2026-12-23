@@ -17,6 +17,8 @@ os.environ["KANBAN_SESSION_SECRET"] = "segredo-de-sessao-so-para-testes-01234567
 os.environ["KANBAN_DEV_TRUST_LOCAL"] = "0"
 os.environ["KANBAN_WIP_LIMIT"] = "3"
 os.environ["KANBAN_DIAS_ARQUIVAR"] = "14"
+os.environ["KANBAN_ESPACOS"] = '{"atlas":"Atlas","boreal":"Boreal","pessoal":"Pessoal"}'
+os.environ["KANBAN_EQUIPE"] = "Orim, Nira, Lume, Ziri, Tavi"
 _TMP = tempfile.mkdtemp(prefix="kanban-testes-")
 os.environ["KANBAN_DB"] = os.path.join(_TMP, "teste.db")
 os.environ["KANBAN_CLIENTES_YAML"] = str(RAIZ / "tests" / "fixtures" / "clientes.yaml")

@@ -1,0 +1,29 @@
+name: Algo não funcionou
+description: Conte o que aconteceu. Não precisa entender de programação.
+labels: [defeito]
+body:
+  - type: textarea
+    id: aconteceu
+    attributes:
+      label: O que aconteceu?
+      description: O que você fez, o que esperava e o que apareceu. Um print ajuda muito. Cubra nomes e dados pessoais.
+    validations:
+      required: true
+  - type: dropdown
+    id: sistema
+    attributes:
+      label: Onde você usa o Kanban?
+      options: [Windows, Mac, Linux, Em um servidor]
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão
+      description: Está no nome da versão que você baixou ou no topo do arquivo CHANGELOG.md.
+  - type: textarea
+    id: janela
+    attributes:
+      label: O que está escrito na janela preta?
+      description: Copie o texto, se houver algum erro.
+      render: text

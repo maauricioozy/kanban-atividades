@@ -1,4 +1,4 @@
-"""Teste de ponta a ponta da tela v3 contra uma instância LOCAL (nunca produção).
+"""Teste de ponta a ponta da tela contra uma instância LOCAL (nunca produção).
 
 Uso: python tests/e2e_front.py http://127.0.0.1:8078 <pasta_prints>
 A instância precisa rodar com KANBAN_DEV_TRUST_LOCAL=1 e um banco de teste (cópia).
@@ -13,10 +13,10 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8078"
-PRINTS = Path(sys.argv[2] if len(sys.argv) > 2 else "shots-v3")
+PRINTS = Path(sys.argv[2] if len(sys.argv) > 2 else "shots-front")
 PRINTS.mkdir(parents=True, exist_ok=True)
 falhas = []
-TITULO = "Teste E2E v3 %d (apagar)" % int(time.time())
+TITULO = "Teste E2E %d (apagar)" % int(time.time())
 
 
 def ok(cond, nome, detalhe=""):
@@ -33,6 +33,7 @@ def rodar():
     with sync_playwright() as pw:
         b = pw.chromium.launch(channel="msedge", headless=True)
         ctx = b.new_context(viewport={"width": 1440, "height": 900})
+        ctx.add_init_script("try { localStorage.setItem('kanban-layout', 'completo'); } catch (e) {}")
         p = ctx.new_page()
         erros = []
         p.on("console", lambda m: erros.append(m.text) if m.type == "error" else None)
@@ -44,21 +45,19 @@ def rodar():
 
         m = p.evaluate("""() => ({sw: document.documentElement.scrollWidth, vw: innerWidth,
             colunas: document.querySelectorAll('.coluna').length, cards: document.querySelectorAll('.card').length,
-            fontes: getComputedStyle(document.querySelector('.coluna__nome')).fontFamily,
-            corpo: getComputedStyle(document.querySelector('.card__titulo')).fontFamily,
             tema: document.documentElement.dataset.theme})""")
         ok(m["sw"] <= m["vw"], "sem rolagem horizontal na página (1440)", m)
         ok(m["colunas"] == 5, "5 colunas", m["colunas"])
         ok(m["cards"] > 0, "cards renderizados", m["cards"])
-        ok("Sora" in m["fontes"] and "Inter" in m["corpo"], "Sora nos títulos e Inter no corpo", (m["fontes"][:20], m["corpo"][:20]))
         ok(m["tema"] == "light", "tema claro como padrão")
 
-        # WIP conta mesmo com espaço oculta
+        # O limite conta mesmo com o espaço oculto
         wip_antes = p.inner_text(".coluna--em_execucao .coluna__contador")
+        p.click("#frentes-quadro summary")
         p.click('#filtro-agencias [data-agencia="atlas"]')
         esperar(p, 400)
         wip_depois = p.inner_text(".coluna--em_execucao .coluna__contador")
-        ok(wip_antes == wip_depois, "contador de WIP ignora filtro", (wip_antes, wip_depois))
+        ok(wip_antes == wip_depois, "contador do limite ignora filtro", (wip_antes, wip_depois))
         p.click('#filtro-agencias [data-agencia="atlas"]')
         esperar(p, 300)
 
@@ -121,6 +120,7 @@ def rodar():
         # Banco com lembrete daqui a mais de 7 dias fica fora do quadro até a data, com aviso no toast.
         ok(card.count() == 0, "card do Banco com data futura fica agendado (fora do quadro)")
         ok("Fica fora do quadro" in p.locator("#toasts").inner_text(), "toast avisa que o card foi agendado")
+        p.click("#btn-filtros")
         p.click("#resumo-fluxo .resumo-link")
         esperar(p, 400)
         ok(card.count() == 1, "card criado aparece no quadro (pelo atalho agendados)")
@@ -172,7 +172,7 @@ def rodar():
         p.uncheck("#filtro-esconder-concluidas")
         p.keyboard.press("Escape")
 
-        # Tema escuro: desde a v4 o tema mora no menu de conta.
+        # Tema escuro, pelo menu de conta
         p.click("#btn-conta")
         p.click("#btn-tema")
         esperar(p, 300)
@@ -186,6 +186,7 @@ def rodar():
 
         # Celular
         ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        ctx.add_init_script("try { localStorage.setItem('kanban-layout', 'completo'); } catch (e) {}")
         p = ctx.new_page()
         p.goto(BASE + "/")
         p.wait_for_selector(".coluna.is-movel", timeout=15000)

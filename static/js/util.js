@@ -122,3 +122,9 @@ export function toast(msg, tipo, acao) {
   armar();
 }
 window.toast = toast;
+
+export function duracaoFoco(segundos) {
+  const h = Math.floor(segundos / 3600), m = Math.floor(segundos / 60) % 60;
+  if (!h && !m) return segundos + " s";
+  return h ? h + " h " + (m ? m + " min" : "") : m + " min";
+}

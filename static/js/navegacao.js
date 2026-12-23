@@ -15,21 +15,23 @@ export const VISOES = { board: "board", hoje: "visao-hoje", triagem: "visao-tria
 export function mostrarVisao(modo) {
   const mudou = estado.modo !== modo;
   estado.modo = modo;
-  // M1: a tela nova esmaece e sobe 8 px. Só a área principal participa (a lateral fica parada).
-  if (mudou && estado.carregado && !MENOS_MOVIMENTO && document.startViewTransition && !document.hidden) {
-    try {
-      const vt = document.startViewTransition(() => trocarVisaoDOM(modo));
-      [vt.ready, vt.finished, vt.updateCallbackDone].forEach((p) => p && p.catch(() => {}));
-      return;
-    } catch (e) {}
-  }
+  // Trocar o conteúdo imediatamente, inclusive se outro clique vier durante a animação.
   trocarVisaoDOM(modo);
+  const tela = $(VISOES[modo]);
+  if (mudou && estado.carregado && !MENOS_MOVIMENTO && !document.hidden && tela?.animate) {
+    tela.animate([{ opacity: .6, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }],
+      { duration: 155, easing: "ease-out" });
+  }
 }
 export function trocarVisaoDOM(modo) {
+  if (estado.modo !== modo) return;
   Object.keys(VISOES).forEach((m) => { $(VISOES[m]).hidden = m !== modo; });
+  document.body.dataset.visao = modo;
+  $("linha-dia").hidden = modo !== "board";
+  if (modo !== "board") $("atalhos-dia").hidden = true;
   $("ferramentas-quadro").hidden = modo !== "board";
   $("col-abas").hidden = modo !== "board";
-  $("titulo-visao").textContent = TITULOS_VISAO[modo] || "Quadro";
+  if (modo !== "board" || !estado.carregado) $("titulo-visao").textContent = TITULOS_VISAO[modo] || "Quadro";
   if (modo !== "board") { $("resumo-fluxo").textContent = ""; $("faixa-banco").hidden = true; }
   abrirFiltros(false);
   document.querySelectorAll("#nav-visoes [data-visao], #nav-mobile [data-visao]").forEach((b) => {

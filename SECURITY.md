@@ -1,3 +1,13 @@
 # Segurança
 
-Use a opção **Report a vulnerability** na aba **Security** do repositório para enviar um relato privado pelo GitHub. Informe a versão afetada, o impacto e as condições observadas. Reserve as issues públicas para dúvidas gerais e omita dados pessoais e credenciais.
+Encontrou uma falha? Conte em particular: na página do projeto, abra **Security** e clique em [**Report a vulnerability**](https://github.com/maauricioozy/kanban-atividades/security/advisories/new). Só o autor lê. Informe a versão, o que dá para fazer com a falha e como repetir.
+
+Não coloque senhas, tokens ou dados pessoais no relato, e não abra uma issue pública sobre o assunto antes da correção.
+
+## O que o app já faz
+
+- Aberto pelo `iniciar.bat` ou `iniciar.sh`, atende só o próprio computador e recusa pedidos de outros sites abertos no navegador.
+- Em um servidor, sem senha ninguém entra. Cinco erros em 15 minutos bloqueiam o endereço por um tempo.
+- Os tokens da API ficam guardados só como resumo criptográfico (SHA-256). O valor aparece uma única vez.
+
+A versão mais recente é a que recebe correções.

@@ -58,7 +58,7 @@ export const ICONE_CADEADO = '<svg viewBox="0 0 16 16" fill="none" stroke="curre
 export const ICONE_VAGA = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"/></svg>';
 export const ICONE_VOLTAR = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>';
 
-export const RESPONSAVEIS_PADRAO = ["Orim", "Nira", "Lume", "Ziri", "Tavi"];
+export const RESPONSAVEIS_PADRAO = [];
 export const COLUNAS_PADRAO = ["banco", "priorizada", "em_execucao", "travada", "finalizada"];
 // Onde o prazo vencido é alarme de verdade. No Banco a data é lembrete e fica calma.
 export const ESTADOS_ALARME = ["priorizada", "em_execucao", "travada"];

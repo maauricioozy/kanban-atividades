@@ -17,13 +17,13 @@
   const MARCO = 5; // a cada N conclusoes no dia, a comemoracao vira fogos
   // "Reduzir movimento" do sistema define o PADRAO do confete, e nao uma trava:
   // quem marca a caixa no painel quer ver, e a escolha explicita vence. Antes isso
-  // travava o visual em silencio, e so o som saia (02/09/2026).
+  // travava o visual em silencio, e so o som saia.
   const MENOS_MOVIMENTO = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const PADRAO = { som: true, visual: !MENOS_MOVIMENTO, volume: 0.7 };
 
-  // Paleta da marca (terracota) + as cores semanticas das agencias.
-  const CORES = ["#376878", "#F0876E", "#C24A30", "#1B1B1B", "#9C9C9C", "#E6E6E6", "#FFFFFF"];
-  const CORES_FOGO = ["#376878", "#F0876E", "#C24A30", "#FBEDE9", "#FFFFFF", "#9C9C9C"];
+  // As cores do quadro: jade, âmbar e cinzas.
+  const CORES = ["#0F7B6C", "#5FD6BD", "#E0A33A", "#1B1B1B", "#9C9C9C", "#E6E6E6", "#FFFFFF"];
+  const CORES_FOGO = ["#0F7B6C", "#5FD6BD", "#E0A33A", "#E3F3EE", "#FFFFFF", "#9C9C9C"];
 
   let s = carregar();
 

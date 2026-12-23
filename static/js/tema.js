@@ -20,6 +20,7 @@ export function alternarTema() {
   } catch (e) { raiz.classList.remove("vt-tema"); aplicar(); }
 }
 export async function sair() {
+  try { Object.keys(sessionStorage).filter(k => k.startsWith("kanban-rascunho:")).forEach(k => sessionStorage.removeItem(k)); } catch {}
   estado.saindo = true;
   try { await api("/api/logout", { method: "POST" }); } catch (e) {}
   window.location.href = "/login";

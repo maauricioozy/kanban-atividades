@@ -1674,6 +1674,7 @@ export function tratarTeclaTriagem(e) {
     const alvo = visiveis[Math.min(visiveis.length - 1, idxAtual + 1)];
     u.focada = alvo.acao_id;
     renderTriagem(estado.triagem);
+    requestAnimationFrame(() => document.querySelector(".tri-row.is-focada")?.scrollIntoView({ block: "nearest" }));
     return true;
   }
   if (k === "k" || e.key === "ArrowUp") {
@@ -1681,6 +1682,7 @@ export function tratarTeclaTriagem(e) {
     const alvo = visiveis[Math.max(0, idxAtual - 1)];
     u.focada = alvo.acao_id;
     renderTriagem(estado.triagem);
+    requestAnimationFrame(() => document.querySelector(".tri-row.is-focada")?.scrollIntoView({ block: "nearest" }));
     return true;
   }
   if (k === "a" || e.key === " ") {

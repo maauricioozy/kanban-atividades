@@ -33,7 +33,7 @@ export function textoVagas(n) {
 }
 export function pintarContadorExec(cont, col) {
   const n = contarEstado("em_execucao"), lim = limiteExec();
-  cont.textContent = n + " de " + lim;
+  cont.textContent = n + "/" + lim;
   cont.title = n >= lim
     ? "Em execução está cheia. Termine, trave ou troque um card para puxar outro."
     : textoVagas(n) + " em execução (conta também os cards escondidos pelos filtros).";
@@ -57,7 +57,7 @@ export function escolherTroca(titulo, info) {
       const linha = el("div", "troca-item");
       const rot = el("label", "troca-item__escolha");
       const r = document.createElement("input");
-      r.type = "radio"; r.name = "troca-sai"; r.value = String(o.id); r.checked = i === 0;
+      r.type = "radio"; r.name = "troca-sai"; r.value = String(o.id); r.checked = false;
       rot.appendChild(r);
       const txt = el("span", "troca-item__texto");
       txt.appendChild(el("b", null, o.titulo));
@@ -73,6 +73,7 @@ export function escolherTroca(titulo, info) {
       lista.appendChild(linha);
     });
     function marcar() {
+      $("form-troca").querySelector('[type="submit"]').disabled = !lista.querySelector("input:checked");
       lista.querySelectorAll(".troca-item").forEach((l) => l.classList.toggle("is-selecionado", l.querySelector("input").checked));
     }
     lista.addEventListener("change", marcar);
@@ -92,6 +93,8 @@ export function escolherTroca(titulo, info) {
       if (!r) { $("troca-erro").textContent = "Escolha qual card sai."; $("troca-erro").hidden = false; return; }
       const destino = r.closest(".troca-item").querySelector("select").value;
       const troca = { trocar_com: parseInt(r.value, 10), destino_do_outro: destino };
+      const versao = ocupantes.find(o => o.id === troca.trocar_com)?.atualizado_em;
+      if (versao) troca.versao_outro = versao;
       if (destino === "travada") {
         const b = await pedirBloqueio();
         if (!b) return; // volta para a escolha, sem fechar
@@ -104,7 +107,7 @@ export function escolherTroca(titulo, info) {
     voltar.addEventListener("click", aoCancelar);
     dlg.addEventListener("cancel", aoCancelar);
     dlg.showModal();
-    setTimeout(() => { const r = lista.querySelector("input:checked"); if (r) r.focus(); }, 50);
+    setTimeout(() => { if (dlg.open) lista.querySelector("input")?.focus(); }, 50);
   });
 }
 export function ehWip(e) { return e && e.status === 409 && e.corpo && e.corpo.erro === "wip"; }
@@ -192,10 +195,10 @@ export function datasDoCard(a, hoje) {
   }
   if (a.estado === "travada") {
     const r = a.data_revisao;
-    if (!r) return item("sem revisão", null, null, "Sem data de revisão");
-    if (r < hoje) return item(relData(r, hoje), r, "data--vencida", "Revisão venceu");
-    if (r === hoje) return item("hoje", r, "data--hoje", "Revisão marcada");
-    return item(relData(r, hoje), r, null, "Revisão marcada");
+    const prazo = p ? item("Prazo " + fmtData(p) + (p < hoje ? " · " + (-diffDias(p, hoje)) + " d de atraso" : ""),
+      p, p < hoje ? "data--vencida" : "", "Prazo") : item("Sem prazo", null, "", "Sem prazo");
+    return prazo.concat(item(r ? "Revisão " + fmtData(r) + (r < hoje ? " · vencida" : r === hoje ? " · hoje" : "") : "Sem revisão",
+      r, r && r < hoje ? "data--vencida" : r === hoje ? "data--hoje" : "", "Revisão"));
   }
   if (a.estado === "banco") {
     if (!p) {

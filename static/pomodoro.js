@@ -22,6 +22,7 @@
     let base = {
       cfg: Object.assign({}, PADRAO),
       modo: "foco",
+      atividade: null, trecho: null,
       restante: PADRAO.foco * 60, // segundos
       rodando: false,
       fim_ts: null, // epoch ms do termino quando rodando
@@ -176,6 +177,7 @@
       '  <strong class="pomo-painel__titulo">Pomodoro</strong>',
       '  <button class="icon-btn fechar pomo-fechar" type="button" aria-label="Fechar">&times;</button>',
       '</div>',
+      '<div class="pomo-vinculo" hidden><span></span><button type="button" title="Desvincular a atividade" aria-label="Desvincular a atividade">×</button></div>',
       '<div class="pomo-abas" role="tablist">',
       '  <button class="pomo-aba" data-modo="foco" type="button">Foco</button>',
       '  <button class="pomo-aba" data-modo="curta" type="button">Pausa</button>',
@@ -224,6 +226,7 @@
     elAnel.style.strokeDasharray = CIRC;
 
     // Eventos
+    elPainel.querySelector(".pomo-vinculo button").addEventListener("click", () => encerrar(s.atividade));
     elBtn.addEventListener("click", abreFecha);
     elPainel.querySelector(".pomo-fechar").addEventListener("click", () => mostrarPainel(false));
     elBtnPrincipal.addEventListener("click", alternarRodar);
@@ -263,10 +266,115 @@
     }
   }
 
+  // O tempo já transcorrido de cada trecho é enviado com a mesma chave em todas as abas.
+  const PREFIXO = "kanban-trecho:";
+  const emEnvio = new Set();
+  let avisoPendente = false;
+  async function enviar(item) {
+    const k = PREFIXO + item.chave;
+    if (!window.apiJSON || emEnvio.has(k)) return;
+    emEnvio.add(k);
+    try {
+      const { id, ...dados } = item;
+      const resposta = await window.apiJSON("/api/atividades/" + id + "/foco", {
+        method: "POST", body: JSON.stringify(dados), keepalive: true,
+      });
+      const a = window.estado?.atividades.find(x => x.id === id);
+      if (a) a.foco_segundos = resposta.foco_segundos;
+      const tag = document.querySelector('.card[data-id="' + id + '"] .foco-total');
+      if (tag) tag.textContent = window.duracaoFoco(resposta.foco_segundos);
+      const salvo = JSON.parse(localStorage.getItem(k));
+      if (salvo && salvo.segundos <= item.segundos) localStorage.removeItem(k);
+      avisoPendente = false;
+    } catch (e) {
+      if (!avisoPendente) window.toast?.("Tempo de foco pendente. Vou tentar sincronizar novamente.", "aviso");
+      avisoPendente = true;
+    } finally { emEnvio.delete(k); }
+  }
+  function reenviar() {
+    try {
+      Object.keys(localStorage).filter(k => k.startsWith(PREFIXO)).forEach(k => {
+        const item = JSON.parse(localStorage.getItem(k));
+        if (item) enviar(item);
+      });
+    } catch {}
+  }
+  function registrarTrecho(fechou) {
+    if (!s.trecho || !s.atividade || s.modo !== "foco") return;
+    const fim = Math.min(Date.now(), s.fim_ts || Date.now());
+    const segundos = Math.min(5400, Math.round((fim - s.trecho.inicio_ms) / 1000));
+    const item = { ...s.trecho, id: s.atividade, segundos };
+    if (fechou) s.trecho = null;
+    if (segundos < 1) return;
+    try { localStorage.setItem(PREFIXO + item.chave, JSON.stringify(item)); } catch {}
+    enviar(item);
+  }
+  function encerrar(id) {
+    if (!id || s.atividade !== id) return;
+    if (s.rodando && s.modo === "foco") pausar();
+    s.atividade = null;
+    s.trecho = null;
+    if (s.modo === "foco") s.restante = totalDoModo("foco");
+    salvar(); pintar();
+  }
+  function alternar(id) {
+    if (s.atividade !== id || s.modo !== "foco") {
+      if (s.rodando && !confirm("Interromper o cronômetro atual e começar o foco nesta atividade?")) return;
+      trocarModo("foco", true);
+      s.atividade = id;
+    }
+    alternarRodar();
+    mostrarPainel(true);
+  }
+  function pintarVinculo() {
+    const alvo = elPainel?.querySelector(".pomo-vinculo");
+    if (!alvo) return;
+    const tarefa = window.estado?.atividades.find(a => a.id === s.atividade);
+    alvo.hidden = !s.atividade;
+    const titulo = tarefa?.titulo || (s.atividade ? "Atividade #" + s.atividade : "");
+    if (alvo.firstChild.textContent !== titulo) alvo.firstChild.textContent = titulo;
+    document.querySelectorAll("[data-foco-id]").forEach(b => {
+      const ativa = s.atividade === Number(b.dataset.focoId) && s.modo === "foco";
+      const txt = ativa ? (s.rodando ? "Pausar " : "Retomar ") + mmss(s.restante) : "Focar";
+      if (b.textContent !== txt) b.textContent = txt;
+      b.classList.toggle("rodando", ativa && s.rodando);
+      b.closest(".card")?.classList.toggle("em-foco", ativa && s.rodando);
+    });
+  }
+  window.focoAtividade = { alternar, encerrar, atualizar() {
+    if (s.atividade && window.estado?.listaCompleta &&
+        !window.estado.atividades.some(a => a.id === s.atividade && a.estado === "em_execucao")) encerrar(s.atividade);
+    pintarVinculo();
+  } };
+  window.addEventListener("pagehide", () => registrarTrecho(false));
+  window.addEventListener("online", reenviar);
+  window.addEventListener("storage", e => {
+    if (e.key !== CHAVE || !e.newValue || !elPainel) return;
+    clearTimeout(handle);
+    pararSomAlarme();
+    s = carregar();
+    if (s.rodando) loop();
+    else pintar();
+  });
+  async function sincronizarFoco() {
+    const id = s.atividade;
+    if (id && window.apiJSON) {
+      try {
+        const atual = await window.apiJSON("/api/atividades/" + id);
+        if (atual.estado !== "em_execucao") encerrar(id);
+      } catch (e) { if (e.status === 404) encerrar(id); }
+    }
+    registrarTrecho(false);
+    reenviar();
+  }
+  setInterval(sincronizarFoco, 30000);
+  window.addEventListener("load", reenviar);
+
   function iniciar() {
     if (s.restante <= 0) s.restante = totalDoModo(s.modo);
     s.rodando = true;
     s.fim_ts = Date.now() + s.restante * 1000;
+    if (s.modo === "foco" && s.atividade) s.trecho = { chave: crypto.randomUUID(), inicio_ms: Date.now() };
     salvar();
     loop();
     recuarTela();
@@ -290,6 +398,7 @@
     setTimeout(() => svg.classList.remove("is-pulso"), 950);
   }
   function pausar() {
+    registrarTrecho(true);
     s.rodando = false;
     s.restante = Math.max(0, Math.round((s.fim_ts - Date.now()) / 1000));
     s.fim_ts = null;
@@ -299,6 +408,7 @@
     pintar();
   }
   function zerar() {
+    registrarTrecho(true);
     silenciarAlarme();
     pararSomAlarme();
     s.rodando = false; s.fim_ts = null;
@@ -309,6 +419,7 @@
   function pular() { silenciarAlarme(); concluirFase(false); }
 
   function trocarModo(modo, manual) {
+    registrarTrecho(true);
     silenciarAlarme();
     pararSomAlarme();
     s.modo = modo;
@@ -329,6 +440,7 @@
 
   // Termina a fase atual. tocou=true quando chegou ao fim naturalmente.
   function concluirFase(tocou) {
+    registrarTrecho(true);
     const eraFoco = s.modo === "foco";
     const fimPrevistoTs = s.fim_ts || Date.now();
     clearTimeout(handle);
@@ -407,6 +519,7 @@
       if (elTempoBtn) elTempoBtn.textContent = alarmeAtivo ? "Alarme" : (s.rodando ? txt : "Foco");
     }
     // Titulo da aba (visivel mesmo em outra aba)
+    pintarVinculo();
     const baseTitulo = "Atividades";
     if (alarmeAtivo) {
       document.title = (s.alarme_origem === "foco" ? "⏰ Foco concluído" : "⏰ Pausa concluída") + " | " + baseTitulo;

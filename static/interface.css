@@ -2,9 +2,9 @@
 /* ---------- TOKENS ---------- */
 :root{
   /* tipografia */
-  --ds-font-display:'Sora','Inter',system-ui,-apple-system,Segoe UI,sans-serif;
-  --ds-font-body:'Inter',system-ui,-apple-system,Segoe UI,sans-serif;
-  --ds-font-support:'Roboto','Inter',system-ui,-apple-system,Segoe UI,sans-serif;
+  --ds-font-display:system-ui,-apple-system,'Segoe UI',sans-serif;
+  --ds-font-body:system-ui,-apple-system,'Segoe UI',sans-serif;
+  --ds-font-support:system-ui,-apple-system,'Segoe UI',sans-serif;
 
   /* escala de espaco (densa) */
   --ds-1:4px; --ds-2:8px; --ds-3:12px; --ds-4:16px; --ds-5:20px;
@@ -19,9 +19,9 @@
   --ds-t-color:.35s var(--ds-ease);
 
   /* accent (independente de tema) */
-  --ds-brand:#376878; --ds-brand-strong:#285867; --ds-brand-light:#82b6c1;
+  --ds-brand:#0f7b6c; --ds-brand-strong:#0b6558; --ds-brand-light:#5fd6bd;
 
-  /* ---- TEMA CLARO (blog) ---- */
+  /* ---- TEMA CLARO ---- */
   --ds-ground:#ffffff;
   --ds-surface:#F7F7F7;
   --ds-surface-2:#ffffff;
@@ -32,18 +32,18 @@
   --ds-t2:#121212;
   --ds-t3:#6B6666;
   --ds-t4:#9C9C9C;
-  --ds-accent:#376878;
-  --ds-accent-ink:#285867;
+  --ds-accent:#0f7b6c;
+  --ds-accent-ink:#0b6b5e;
   --ds-on-accent:#ffffff;
-  --ds-wash:#FBEDE9;
-  --ds-wash-line:#F5CFC5;
+  --ds-wash:#e3f3ee;
+  --ds-wash-line:#b5dcd1;
   --ds-shadow:0 1px 2px rgba(18,18,18,.05),0 14px 34px -20px rgba(18,18,18,.22);
   --ds-bar:#E6E6E6;
   color-scheme:light;
 }
 
 :root[data-theme="dark"], .ds[data-theme="dark"]{
-  /* ---- TEMA ESCURO (LP) ---- */
+  /* ---- TEMA ESCURO ---- */
   --ds-ground:#121212;
   --ds-surface:#1B1B1B;
   --ds-surface-2:#222222;
@@ -54,11 +54,11 @@
   --ds-t2:#E6E6E6;
   --ds-t3:#9C9C9C;
   --ds-t4:#6B6666;
-  --ds-accent:#376878;
-  --ds-accent-ink:#82b6c1;
+  --ds-accent:#0f7b6c;
+  --ds-accent-ink:#5fd6bd;
   --ds-on-accent:#ffffff;
-  --ds-wash:rgba(229,90,61,.12);
-  --ds-wash-line:rgba(229,90,61,.32);
+  --ds-wash:rgba(95,214,189,.12);
+  --ds-wash-line:rgba(95,214,189,.30);
   --ds-shadow:0 18px 40px -22px rgba(0,0,0,.8);
   --ds-bar:#2A2A2A;
   color-scheme:dark;
@@ -133,7 +133,7 @@
 .ds-kpi-delta{font-size:.72rem;color:var(--ds-t3);display:flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
 .ds-kpi-delta .ds-arrow{color:var(--ds-accent-ink);font-weight:700}
 
-/* ---------- PILL / BADGE (status = cinza + terracota) ---------- */
+/* ---------- PILL / BADGE (status em cinza e destaque) ---------- */
 .ds-pill{display:inline-flex;align-items:center;gap:6px;font-size:.72rem;font-weight:600;padding:4px 11px;border-radius:var(--ds-radius-pill);white-space:nowrap;line-height:1}
 .ds-pill .ds-pd{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.9}
 .ds-pill--neutral{background:var(--ds-surface-2);color:var(--ds-t3);border:1px solid var(--ds-line)}

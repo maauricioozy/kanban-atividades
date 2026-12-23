@@ -3,9 +3,10 @@ import { ICONE_CADEADO, ICONE_CHECK, ICONE_COMENT, ICONE_DOC, ICONE_RECORRENTE, 
 import { api, apiJSON } from "./api.js";
 import { $, clienteVisivel, compararPorPrazo, el, fmtData, hojeISO, localISO, plural, quad, toast } from "./util.js";
 import { bancoAgendado, bancoVencido, colunas, contarEstado, datasDoCard, estaAtrasada, labelColuna, limiteExec, pintarContadorExec } from "./regras.js";
-import { aplicarFiltros, atualizarFiltrosUI, lerFiltros } from "./filtros.js";
+import { aplicarFiltros, atualizarFiltrosUI, lerFiltros, limparFiltros } from "./filtros.js";
 import { agendarRenderPendente, enfileirar, idsDaColuna, onDrop } from "./movimento.js";
 import { abrirEdicao, copiarTexto, recarregarModo } from "./drawer.js";
+import { acoesDoDia, atualizarDia, filaVazia, mudarLayout } from "./diario.js";
 import { atualizarBadgeHoje } from "./hoje.js";
 import { atualizarBadgeTriagem } from "./triagem.js";
 import { atualizarBadgeDelegadas } from "./delegadas.js";
@@ -15,6 +16,7 @@ export function criarCard(a) {
   const card = el("article", "card");
   card.dataset.id = a.id;
   card.dataset.agencia = a.agencia;
+  card.dataset.estado = a.estado;
   card.tabIndex = 0;
   const hoje = hojeISO();
 
@@ -25,13 +27,14 @@ export function criarCard(a) {
     bl.appendChild(el("span", null, a.motivo_bloqueio));
     bl.title = "Travada: " + a.motivo_bloqueio;
     card.appendChild(bl);
+    if (a.condicao_desbloqueio) card.appendChild(el("p", "condicao", "Para liberar · " + a.condicao_desbloqueio));
   }
 
-  // Metadados numa linha, em ordem fixa: espaço, cliente, prioridade, sinais, data.
+  // Metadados em ordem fixa: espaço, cliente, prioridade, sinais, data.
   const meta = el("div", "card__meta");
   meta.appendChild(quad(a.agencia));
   const cli = clienteVisivel(a.cliente);
-  const cliEl = el("span", "card__cliente", cli);
+  const cliEl = el("span", "card__cliente", cli || LABELS_AGENCIA[a.agencia] || a.agencia);
   if (cli) cliEl.title = cli;
   meta.appendChild(cliEl);
   if (a.prioridade) {
@@ -76,14 +79,28 @@ export function criarCard(a) {
   }
   if (icones.childNodes.length) meta.appendChild(icones);
   const datas = datasDoCard(a, hoje);
-  datas.forEach((d) => {
+  datas.forEach((d, i) => {
     const dt = el("span", "card__data" + (d.cls ? " " + d.cls : ""), d.txt);
     if (d.title) dt.title = d.title;
-    meta.appendChild(dt);
+    if (a.estado === "travada" && i === 1) {
+      const vencida = a.data_revisao && a.data_revisao < hoje;
+      card.classList.toggle("revisao-vencida", !!vencida);
+      const revisao = el("div", "card__revisao" + (d.cls ? " " + d.cls : ""));
+      revisao.innerHTML = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+      revisao.append(vencida ? "Revisão vencida em " + fmtData(a.data_revisao) : d.txt);
+      revisao.title = dt.title;
+      card.append(revisao);
+    } else {
+      if (a.estado === "travada" && a.previsao_conclusao && a.previsao_conclusao < hoje) {
+        dt.textContent = "Venceu em " + fmtData(a.previsao_conclusao);
+        dt.title = d.title + " · " + d.txt;
+      }
+      meta.appendChild(dt);
+    }
   });
-  card.appendChild(meta);
+  card.querySelector(".card__titulo").after(meta);
 
-  const partesRotulo = [a.titulo, LABELS_AGENCIA[a.agencia] || a.agencia, cli, a.prioridade].concat(datas.map((d) => d.txt)).filter(Boolean);
+  const partesRotulo = [a.titulo, LABELS_AGENCIA[a.agencia] || a.agencia, cli, a.prioridade, a.motivo_bloqueio, a.condicao_desbloqueio].concat(datas.map((d) => d.txt)).filter(Boolean);
   card.setAttribute("aria-label", partesRotulo.join(", "));
 
   if (a.estado !== "finalizada") {
@@ -98,6 +115,7 @@ export function criarCard(a) {
     card.appendChild(acoes);
   }
 
+  acoesDoDia(card, a);
   card.addEventListener("click", () => { if (!estado.houveDrag) abrirEdicao(a.id); });
   card.addEventListener("keydown", (e) => {
     if (e.target !== card) return;
@@ -130,33 +148,49 @@ export function animarConclusao(card) {
   card.classList.add("is-concluindo");
   return new Promise((ok) => {
     setTimeout(() => {
+      if (!card.classList.contains("is-concluindo")) return ok();
       const a = card.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.96)" }],
         { duration: 200, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards" });
       a.onfinish = ok; a.oncancel = ok;
     }, 260);
   });
 }
+export function oferecerDesfazer(antes, salvo, mensagem = "Concluída.") {
+  window.focoAtividade?.encerrar(antes.id);
+  const dados = { estado: antes.estado, desfazer: true, versao: salvo?.atualizado_em };
+  if (antes.estado === "travada") {
+    for (const k of ["motivo_bloqueio", "condicao_desbloqueio", "data_revisao"]) dados[k] = antes[k];
+  }
+  toast(mensagem, null, {
+    rotulo: "Desfazer",
+    fn: () => enfileirar(async () => {
+      try {
+        const r = await apiJSON("/api/atividades/" + antes.id + "/mover", { method: "PATCH", body: JSON.stringify(dados) });
+        toast(r.aviso || "Voltou para " + labelColuna(r.estado) + ".", r.aviso ? "aviso" : null);
+      } catch (e) { toast("Não consegui desfazer: " + e.message, "erro"); }
+      await recarregarModo();
+    }),
+  });
+}
 export function finalizarCardRapido(id, estadoAnterior, origem) {
+  const antes = { ...estado.atividades.find(x => x.id === id), id, estado: estadoAnterior };
+  if (origem?.disabled) return;
+  if (origem?.tagName === "BUTTON") origem.disabled = true;
   const ponto = pontoDe(origem);
   const card = origem && origem.closest ? origem.closest(".card") : null;
   const saida = animarConclusao(card);
   enfileirar(async () => {
     try {
-      await Promise.all([apiJSON("/api/atividades/" + id + "/mover", { method: "PATCH", body: JSON.stringify({ estado: "finalizada" }) }), saida]);
+      const [r] = await Promise.all([apiJSON("/api/atividades/" + id + "/mover", { method: "PATCH",
+        body: JSON.stringify({ estado: "finalizada", versao: antes.atualizado_em }) }), saida]);
       const a = estado.atividades.find((x) => x.id === id);
       if (a) a.estado = "finalizada";
       comemorarConclusao(ponto, estadoAnterior);
-      toast("Concluída.", null, {
-        rotulo: "Desfazer",
-        fn: () => enfileirar(async () => {
-          try {
-            const r = await apiJSON("/api/atividades/" + id + "/mover", { method: "PATCH", body: JSON.stringify({ estado: estadoAnterior, desfazer: true }) });
-            if (r && r.aviso) toast(r.aviso, "aviso");
-          } catch (e) { toast("Não consegui desfazer: " + e.message, "erro"); }
-          await recarregarModo();
-        }),
-      });
+      oferecerDesfazer(antes, r);
     } catch (e) {
+      card?.classList.remove("is-concluindo");
+      card?.getAnimations().forEach(anim => anim.cancel());
+      if (origem?.tagName === "BUTTON") origem.disabled = false;
       toast("Não consegui concluir: " + e.message, "erro");
     }
     await recarregarModo();
@@ -192,6 +226,13 @@ export function alertaEl(cls, n, resto) {
    diário, vaga) e assinatura (o que aparece na tela). Nó com a mesma chave e a mesma
    assinatura é o mesmo objeto de antes; card que mudou troca só o miolo; o que é novo
    nasce e o que saiu vai embora. O Sortable de cada coluna é criado uma vez só. */
+const ICONES_ETAPA = {
+  banco: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 13 3-9h12l3 9v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 13h5l2 3h4l2-3h5"/></svg>',
+  priorizada: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 3 6 6.5.9-4.8 4.5 1.2 6.6-5.9-3.2L6 21l1.2-6.6-4.7-4.5L9 9z"/></svg>',
+  em_execucao: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path stroke="none" fill="currentColor" d="M12 6a6 6 0 0 1 0 12z"/></svg>',
+  travada: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 9v6m4-6v6"/></svg>',
+  finalizada: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>',
+};
 export function montarEstruturaQuadro(board) {
   const chave = colunas().join(",");
   if (board._estrutura === chave && board.querySelector(".coluna__corpo[data-estado]")) return false;
@@ -201,7 +242,11 @@ export function montarEstruturaQuadro(board) {
     const col = el("section", "coluna coluna--" + est);
     col.setAttribute("aria-label", labelColuna(est));
     const cab = el("header", "coluna__cabecalho");
-    cab.appendChild(el("h2", "coluna__nome", labelColuna(est)));
+    const nome = el("h2", "coluna__nome", labelColuna(est));
+    nome.tabIndex = -1;
+    const icone = el("span", "etapa-icone");
+    icone.innerHTML = ICONES_ETAPA[est] || "";
+    cab.append(icone, nome);
     cab.appendChild(el("span", "coluna__contador"));
     col.appendChild(cab);
     const corpo = el("div", "coluna__corpo");
@@ -216,6 +261,7 @@ export function montarEstruturaQuadro(board) {
   const limpar = el("button", "btn btn--ghost", "Limpar busca");
   limpar.type = "button";
   limpar.addEventListener("click", () => {
+    if (!$("filtro-busca").value) { limparFiltros(); return; }
     const campo = $("filtro-busca");
     campo.value = "";
     campo.dispatchEvent(new Event("input"));
@@ -236,6 +282,7 @@ export function atualizarCabecalhoColuna(col, est, cards) {
   if (est === "em_execucao") {
     // Conta o quadro inteiro, inclusive os cards escondidos pelo filtro.
     pintarContadorExec(cont, col);
+    cont.textContent = contarEstado("em_execucao") + "/" + limiteExec();
   } else {
     cont.textContent = String(cards.length);
     cont.removeAttribute("title");
@@ -244,7 +291,7 @@ export function atualizarCabecalhoColuna(col, est, cards) {
 }
 // Tudo o que o card mostra. Se nada disso mudou, o nó fica como está.
 export function assinaturaCard(a, hoje) {
-  return [a.id, a.titulo, a.estado, a.motivo_bloqueio, a.agencia, a.cliente, a.prioridade, a.origem,
+  return [a.id, a.atualizado_em, a.titulo, a.estado, a.motivo_bloqueio, a.condicao_desbloqueio, a.foco_segundos, a.agencia, a.cliente, a.prioridade, a.origem,
     a.prompt, a.prompt_goal, a.n_comentarios, JSON.stringify(datasDoCard(a, hoje))]
     .map((x) => (x == null ? "" : String(x))).join("\u0001");
 }
@@ -268,19 +315,17 @@ export function itensDaColuna(est, cards, hoje) {
 // idsDaColuna ignoram). Contam o quadro inteiro, como o contador.
 export function itensVagas() {
   const livres = Math.max(0, limiteExec() - contarEstado("em_execucao"));
-  const itens = [];
-  for (let i = 0; i < livres; i++) {
-    const txt = i === 0 ? "Vaga livre: puxe das Priorizadas" : "Vaga livre";
-    itens.push({ chave: "v" + i, sig: txt, criar: () => {
-      const v = el("div", "vaga");
-      v.setAttribute("aria-hidden", "true");
-      v.innerHTML = ICONE_VAGA;
-      v.appendChild(el("span", null, txt));
-      return v;
-    } });
-  }
-  return itens;
+  if (!livres) return [];
+  const txt = plural(livres, "vaga disponível", "vagas disponíveis");
+  return [{ chave: "vagas", sig: txt, criar: () => {
+    const v = el("div", "vaga");
+    v.setAttribute("aria-hidden", "true");
+    v.innerHTML = ICONE_VAGA;
+    v.appendChild(el("span", null, txt));
+    return v;
+  } }];
 }
+
 // Cabeçalho ganha sombra só depois de rolar; o pé esmaece enquanto há mais embaixo.
 export function ligarRolagem(col, corpo) {
   const pintar = () => {
@@ -310,7 +355,7 @@ export function itensDiario(cards, hoje) {
     porDia[k].push(a);
   });
   const ontem = localISO(new Date(Date.now() - 86400000));
-  const visiveis = estado.diarioExpandido ? grupos : grupos.slice(0, 1);
+  const visiveis = estado.diarioExpandido || estado.filtros.busca.trim() ? grupos : grupos.slice(0, 1);
   visiveis.forEach((k) => {
     itens.push(grupo(k, k === ontem ? "Ontem" : (k === "sem-data" ? "Sem data" : fmtData(k)), porDia[k].length));
     porDia[k].forEach((a) => itens.push({ chave: "m" + a.id, sig: [a.titulo, a.agencia].join("\u0001"), criar: () => criarMiniFinalizada(a) }));
@@ -385,7 +430,8 @@ export function inicializarSortables() {
     corpo._sortable = new Sortable(corpo, {
       group: "kanban",
       draggable: ".card",
-      filter: ".card-check, .card__chip-prompt",
+      filter: "button, .card-check, .card__chip-prompt",
+      sort: false,
       preventOnFilter: false,
       animation: MENOS_MOVIMENTO ? 0 : 160,
       easing: "cubic-bezier(.2,0,0,1)",
@@ -431,19 +477,22 @@ export function render() {
   montarEstruturaQuadro(board);
   board.classList.remove("is-esqueleto");
   board.removeAttribute("aria-busy");
-  const buscaMovel = telaDeUmaColuna.matches && !!estado.filtros.busca.trim();
+  const f = estado.filtros;
+  const filtra = !!(f.busca.trim() || f.atrasadas || f.semana || f.prioridade || f.cliente);
+  const buscaMovel = telaDeUmaColuna.matches && filtra;
   if (buscaMovel && posicaoAntesDaBusca === null) posicaoAntesDaBusca = window.scrollY;
   board.classList.toggle("com-busca-movel", buscaMovel);
   $("col-abas").classList.toggle("em-busca", buscaMovel);
   const visiveis = aplicarFiltros(estado.atividades);
-  board.classList.toggle("sem-acertos", buscaMovel && visiveis.length === 0);
   const hoje = hojeISO();
   const porColuna = [];
   board.querySelectorAll(".coluna__corpo[data-estado]").forEach((corpo) => {
     const est = corpo.dataset.estado;
     const cards = visiveis.filter((a) => a.estado === est).sort(compararPorPrazo);
     corpo.closest(".coluna").classList.toggle("tem-acerto", cards.length > 0);
-    const itens = buscaMovel ? cards.map((a) => itemCard(a, hoje)) : itensDaColuna(est, cards, hoje);
+    const itens = filtra && (buscaMovel || est === "em_execucao")
+      ? cards.map((a) => itemCard(a, hoje)) : itensDaColuna(est, cards, hoje);
+    if (est === "priorizada" && !cards.length && !filtra) itens.push(filaVazia(visiveis));
     porColuna.push([corpo, itens, cards]);
   });
   reconciliarQuadro(board, porColuna);
@@ -451,7 +500,7 @@ export function render() {
   porColuna.forEach(([corpo, , cards]) => {
     const coluna = corpo.closest(".coluna");
     atualizarCabecalhoColuna(coluna, corpo.dataset.estado, cards);
-    if (buscaMovel) {
+    if (filtra) {
       const contador = coluna.querySelector(".coluna__contador");
       contador.textContent = String(cards.length);
       contador.title = plural(cards.length, "resultado nesta etapa", "resultados nesta etapa");
@@ -459,6 +508,7 @@ export function render() {
     if (corpo._pintarRolagem) requestAnimationFrame(corpo._pintarRolagem);
   });
   board.classList.toggle("is-travadas-vazia", !visiveis.some((a) => a.estado === "travada"));
+  atualizarDia(visiveis, filtra);
   desenharAbasColuna(visiveis);
   animarQuadro(board, foto);
   inicializarSortables();
@@ -608,23 +658,32 @@ export function marcarColunaMovel(est) {
     const ativa = b.dataset.estado === est;
     b.classList.toggle("is-ativa", ativa);
     b.setAttribute("aria-selected", ativa ? "true" : "false");
+    if (ativa && telaDeUmaColuna.matches && !b.parentElement.classList.contains("em-busca")) {
+      b.parentElement.scrollLeft = b.offsetLeft - (b.parentElement.clientWidth - b.offsetWidth) / 2;
+    }
   });
 }
 export function desenharAbasColuna(visiveis) {
   const abas = $("col-abas");
   if (!abas) return;
   abas.textContent = "";
-  colunas().forEach((est) => {
+  const etapas = colunas().filter(est => est !== "finalizada" || !estado.filtros.esconderConcluidas);
+  etapas.forEach((est) => {
     const b = el("button", "col-aba");
     b.type = "button";
     b.setAttribute("role", "tab");
     b.dataset.estado = est;
-    b.appendChild(el("span", "col-aba__nome", labelColuna(est)));
-    b.appendChild(el("span", "col-aba__n", String(visiveis.filter((a) => a.estado === est).length)));
+    b.appendChild(el("span", "col-aba__nome", ({ em_execucao:"Execução", priorizada:"Fila", finalizada:"Feitas" })[est] || labelColuna(est)));
+    // O Banco mostra o total e discrimina o que vem depois de sete dias no corpo.
+    const total = est === "banco" ? $("board").querySelector(".coluna--banco .coluna__contador").textContent
+      : String(visiveis.filter(a => a.estado === est).length);
+    b.setAttribute("aria-label", labelColuna(est) + " · " + total);
+    b.appendChild(el("span", "col-aba__n", total));
     b.addEventListener("click", () => escolherColunaMovel(est));
     abas.appendChild(b);
   });
-  marcarColunaMovel(colunaMovel());
+  const atual = colunaMovel();
+  marcarColunaMovel(etapas.includes(atual) ? atual : "em_execucao");
 }
 
 export function atualizarResumo() {
@@ -635,6 +694,7 @@ export function atualizarResumo() {
   const atrasadas = base.filter((a) => estaAtrasada(a, hoje)).length;
   const alvo = $("resumo-fluxo");
   // M10: guarda o número de cada chip para rolar o que mudou depois de redesenhar.
+  const restaurar = document.activeElement?.dataset?.k;
   const antes = {};
   Array.from(alvo.children || []).forEach((b) => { if (b.dataset && b.dataset.k) antes[b.dataset.k] = parseInt(b.textContent, 10); });
   alvo.textContent = "";
@@ -656,18 +716,20 @@ export function atualizarResumo() {
       if (ligando === k && b.classList.contains("is-ativo") && !MENOS_MOVIMENTO) b.classList.add("is-ligando");
     }
     alvo.appendChild(b);
+    if (restaurar === k) b.focus({ preventScroll: true });
     return b;
   };
   const irColuna = (est) => () => {
     const c = document.querySelector(".coluna--" + est);
     if (!c) return;
+    if (!c.offsetWidth && ["banco", "finalizada"].includes(est)) return mudarLayout(est);
     escolherColunaMovel(est);
     c.scrollIntoView({ behavior: MENOS_MOVIMENTO ? "auto" : "smooth", block: "nearest", inline: "nearest" });
     const primeiro = c.querySelector(".card");
     if (primeiro) primeiro.focus({ preventScroll: true });
   };
   const exec = contarEstado("em_execucao");
-  chip("", exec + " de " + limiteExec() + " em execução", "Ver Em execução. A ocupação inclui todas os espaços e filtros.", irColuna("em_execucao"), "exec");
+  chip("", exec + " de " + limiteExec() + " em execução", "Ver Em execução. A ocupação inclui todos os espaços e filtros.", irColuna("em_execucao"), "exec");
   chip("", plural(n("priorizada"), "priorizada", "priorizadas"), "Ir para Priorizadas", irColuna("priorizada"), "prio");
   if (atrasadas || estado.filtros.atrasadas) {
     chip("chip--quente resumo-quente" + (estado.filtros.atrasadas ? " is-ativo" : ""), plural(atrasadas, "atrasada", "atrasadas"),
@@ -678,6 +740,9 @@ export function atualizarResumo() {
         render();
       }, "atras");
   }
+  const revisoes = base.filter(a => a.estado === "travada" && a.data_revisao && a.data_revisao < hoje);
+  if (revisoes.length) chip("chip--quente", plural(revisoes.length, "revisão vencida", "revisões vencidas"),
+    "Revisar bloqueios", () => revisoes.length === 1 ? abrirEdicao(revisoes[0].id) : irColuna("travada")(), "revisao");
   const trav = n("travada");
   if (trav) chip("", plural(trav, "travada", "travadas"), "Ir para Travadas", irColuna("travada"), "trav");
   chip("", n("banco") + " no Banco", "Ir para o Banco", irColuna("banco"), "banco");
@@ -687,8 +752,7 @@ export function atualizarResumo() {
       estado.filtros.agendadas ? "Esconder os lembretes do Banco após 7 dias" : "Mostrar também os lembretes do Banco após 7 dias", () => {
         $("filtro-agendadas").checked = !$("filtro-agendadas").checked;
         estado.chipLigando = "agend";
-        lerFiltros();
-        render();
+        $("filtro-agendadas").dispatchEvent(new Event("change"));
       }, "agend");
   }
 }
@@ -713,35 +777,53 @@ export function mostrarErroCarga(e, fn) {
   $("erro-carga-texto").textContent = e && e.message ? e.message : "Verifique a conexão e tente de novo.";
   estado.tentarDeNovo = fn;
 }
-export async function carregarBoard(silencioso) {
+let sequenciaCarga = 0;
+export async function carregarBoard(silencioso, versao) {
+  const seq = ++sequenciaCarga;
+  const data = hojeISO();
   try {
-    estado.atividades = await apiJSON("/api/atividades");
+    // Tire a referência antes da leitura. Uma escrita durante a carga dispara a próxima atualização.
+    const referencia = versao || (await apiJSON("/api/versao").catch(() => null))?.versao;
+    const cards = await apiJSON("/api/atividades");
+    if (seq !== sequenciaCarga) return false;
+    estado.atividades = cards;
+    estado.listaCompleta = true;
+    window.focoAtividade?.atualizar();
+    estado.versao = referencia || null;
+    estado.diaLido = data;
+    estado.cargaPendente = false;
     $("erro-carga").hidden = true;
-    lembrarVersao();
   } catch (e) {
-    if (e.status === 401) return;
-    mostrarErroCarga(e, () => carregarBoard());
-    if (!silencioso) $("resumo-fluxo").textContent = "sem conexão";
-    return;
+    if (seq !== sequenciaCarga) return false;
+    estado.cargaPendente = true;
+    if (e.status !== 401) mostrarErroCarga(e, () => carregarBoard());
+    if (!silencioso && !estado.atividades.length) $("resumo-fluxo").textContent = "sem conexão";
+    return false;
   }
   if (estado.modo === "board") render();
   else atualizarFaixa();
   atualizarBadgeHoje();
+  return true;
 }
-export async function lembrarVersao() {
-  try { const v = await apiJSON("/api/versao"); estado.versao = v && v.versao; } catch (e) {}
-}
-// Recarrega sozinho quando algo mudou fora desta aba (agente, triagem, outro aparelho).
 export async function verificarAtualizacao() {
-  if (document.hidden || estado.arrastando || document.querySelector("dialog[open]")) return;
+  if (document.hidden || estado.arrastando || estado.verificando || document.querySelector("dialog[open]")) return;
+  estado.verificando = true;
   try {
     const v = await apiJSON("/api/versao");
-    if (v && v.versao && estado.versao && v.versao !== estado.versao) {
-      estado.versao = v.versao;
-      if (estado.modo === "board") await carregarBoard(true);
-      else await recarregarModo();
+    const data = hojeISO(), modo = estado.modo;
+    if (estado.cargaPendente || data !== estado.diaLido || (v?.versao && v.versao !== estado.versao)) {
+      if (modo === "board") await carregarBoard(true, v.versao);
+      else {
+        const ok = await recarregarModo();
+        if (estado.modo === modo && ok !== false) {
+          estado.versao = v.versao;
+          estado.diaLido = data;
+          estado.cargaPendente = false;
+        } else estado.cargaPendente = true;
+      }
     }
-  } catch (e) {}
+  } catch { estado.cargaPendente = true; }
+  finally { estado.verificando = false; }
   if (Date.now() - (estado.badgesEm || 0) >= 120000) {
     estado.badgesEm = Date.now();
     atualizarBadgeTriagem();

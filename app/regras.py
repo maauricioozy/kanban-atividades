@@ -8,7 +8,7 @@ da acao ("dono", "basic", "token:<nome>" ou "sistema"), que vai para o historico
 import logging
 import sqlite3
 from contextlib import contextmanager
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 
 from . import config, eventos
@@ -28,8 +28,8 @@ ESTADOS_FINAIS = ["finalizada", "arquivada", "cancelada", "excluida"]
 PRIORIDADES = ["P1", "P2", "P3", "P4"]
 AGENCIAS = list(config.ESPACOS)
 
-# Pessoas para quem o Dono delega. Editar aqui adiciona/remove da lista do app.
-RESPONSAVEIS = ["Orim", "Nira", "Lume", "Ziri", "Tavi"]
+# Pessoas para quem o Dono delega (KANBAN_EQUIPE).
+RESPONSAVEIS = config.EQUIPE
 
 LABELS_COLUNAS = {
     "banco": "Banco",
@@ -161,13 +161,13 @@ def _comentar(conn: sqlite3.Connection, atividade_id: int, texto: str) -> None:
 
 
 def _tocar(conn: sqlite3.Connection, atividade_id: int) -> None:
-    conn.execute("UPDATE atividades SET atualizado_em = ? WHERE id = ?", (config.agora_iso(), atividade_id))
+    conn.execute("UPDATE atividades SET atualizado_em = ? WHERE id = ?", (config.agora().isoformat(), atividade_id))
 
 
 def _aplicar_update(conn: sqlite3.Connection, atividade_id: int, campos: Dict) -> None:
     if not campos:
         return
-    campos = {**campos, "atualizado_em": config.agora_iso()}
+    campos = {**campos, "atualizado_em": config.agora().isoformat()}
     # As chaves de `campos` sao nomes de coluna definidos por nos (nao vem do usuario).
     sets = ", ".join(f"{coluna} = ?" for coluna in campos)
     valores = list(campos.values()) + [atividade_id]
@@ -194,7 +194,7 @@ def _data_br(iso: str) -> str:
 def ocupantes_execucao(conn: sqlite3.Connection, excluir_id: Optional[int] = None) -> List[Dict]:
     """Cards que ocupam as vagas de "Em execução" (contagem global, sem filtro de tela)."""
     linhas = conn.execute(
-        "SELECT id, titulo, agencia, cliente, prioridade, data_inicio FROM atividades "
+        "SELECT id, titulo, agencia, cliente, prioridade, data_inicio, atualizado_em FROM atividades "
         "WHERE estado = 'em_execucao' ORDER BY ordem ASC, id ASC"
     ).fetchall()
     return [dict(r) for r in linhas if r["id"] != excluir_id]
@@ -232,7 +232,7 @@ def proxima_ordem(conn: sqlite3.Connection, estado: str, excluir_id: Optional[in
 
 def reordenar_coluna(conn: sqlite3.Connection, ids: List[int]) -> None:
     """Define a ordem dos cards conforme a sequencia recebida (so toca quem mudou)."""
-    agora = config.agora_iso()
+    agora = config.agora().isoformat()
     for indice, ident in enumerate(ids):
         conn.execute(
             "UPDATE atividades SET ordem = ?, atualizado_em = ? WHERE id = ? AND ordem != ?",
@@ -466,39 +466,88 @@ def editar_atividade(
 def salvar_atividade(
     conn: sqlite3.Connection, atividade_id: int, campos: Dict, mover: Optional[MoverPayload],
     autor: Optional[str] = AUTOR_SISTEMA, *, versao: Optional[str] = None,
+    comentario: Optional[str] = None, chave_comentario: Optional[str] = None,
 ) -> Dict:
-    """B10: edita e move numa transacao so. Qualquer falha desfaz as duas metades."""
+    """Edita, move e comenta na mesma transação."""
     aviso = None
+    texto = (comentario or "").strip()
     with _escrita(conn):
+        if texto and _recibo_comentario(conn, atividade_id, chave_comentario, texto):
+            # A resposta se perdeu. Não repetir a edição, a troca ou o comentário.
+            conn.commit()
+            return {**dict(_buscar(conn, atividade_id)), "repetida": True}
         _editar(conn, atividade_id, campos, autor, versao)
         atual = _buscar_ativa(conn, atividade_id)
         if mover is not None and (mover.estado != atual["estado"] or mover.ids_coluna is not None
                                   or mover.trocar_com is not None):
             aviso = _mover(conn, atividade_id, mover, autor, None)
+        if texto:
+            _inserir_comentario(conn, atividade_id, texto, autor, chave_comentario)
+        card = dict(_buscar(conn, atividade_id))
         conn.commit()
-    card = dict(_buscar(conn, atividade_id))
     if aviso:
         card["aviso"] = aviso
     return card
 
 
+def _recibo_comentario(conn, atividade_id, chave, texto):
+    if not chave:
+        return None
+    row = conn.execute(
+        "SELECT c.* FROM recibos_comentario r JOIN comentarios c ON c.id=r.comentario_id "
+        "WHERE r.atividade_id=? AND r.chave=?", (atividade_id, chave),
+    ).fetchone()
+    if row and row["texto"] != texto.strip():
+        raise ErroRegra("comentario_alterado", "Esta tentativa já registrou outro comentário.", 409)
+    return row
+
+
 def adicionar_comentario(
-    conn: sqlite3.Connection, atividade_id: int, texto: str, autor: Optional[str] = AUTOR_SISTEMA
+    conn: sqlite3.Connection, atividade_id: int, texto: str, autor: Optional[str] = AUTOR_SISTEMA,
+    chave: Optional[str] = None,
 ) -> Dict:
-    _buscar(conn, atividade_id)  # 404; comentar card na lixeira e permitido
-    comentario_id = _inserir_comentario(conn, atividade_id, texto, autor)
-    conn.commit()
-    return dict(conn.execute("SELECT * FROM comentarios WHERE id = ?", (comentario_id,)).fetchone())
+    with _escrita(conn):
+        _buscar(conn, atividade_id)
+        item = _recibo_comentario(conn, atividade_id, chave, texto)
+        if not item:
+            ident = _inserir_comentario(conn, atividade_id, texto, autor, chave)
+            item = conn.execute("SELECT * FROM comentarios WHERE id = ?", (ident,)).fetchone()
+        conn.commit()
+    return dict(item)
 
 
-def _inserir_comentario(conn, atividade_id, texto, autor):
+def _inserir_comentario(conn, atividade_id, texto, autor, chave=None):
     cur = conn.execute(
         "INSERT INTO comentarios (atividade_id, texto, data_criacao) VALUES (?, ?, ?)",
         (atividade_id, texto.strip(), config.agora_iso()),
     )
     _tocar(conn, atividade_id)
     eventos.registrar(conn, atividade_id, "comentar", autor)
+    if chave:
+        conn.execute("INSERT INTO recibos_comentario VALUES (?,?,?)", (atividade_id, chave, cur.lastrowid))
     return cur.lastrowid
+
+
+def registrar_foco(conn, atividade_id, dados):
+    """Grava apenas tempo de trabalho. Reenvios e abas atrasadas nunca somam duas vezes."""
+    inicio = datetime.fromtimestamp(dados.inicio_ms / 1000, tz=config.FUSO).replace(microsecond=0)
+    fim = inicio + timedelta(seconds=dados.segundos)
+    if fim > config.agora() + timedelta(minutes=5):
+        raise ErroRegra("relogio_futuro", "Confira a hora do dispositivo.", 422)
+    with _escrita(conn):
+        _buscar(conn, atividade_id)
+        while inicio < fim:
+            limite = min(fim, (inicio + timedelta(days=1)).replace(hour=0, minute=0, second=0))
+            conn.execute(
+                "INSERT INTO foco_atividade (atividade_id,chave,dia,segundos) VALUES(?,?,?,?) "
+                "ON CONFLICT(atividade_id,chave,dia) DO UPDATE SET segundos=MAX(segundos,excluded.segundos)",
+                (atividade_id, dados.chave, inicio.date().isoformat(), int((limite - inicio).total_seconds())),
+            )
+            inicio = limite
+        total = conn.execute("SELECT SUM(segundos) FROM foco_atividade WHERE atividade_id=?",
+                             (atividade_id,)).fetchone()[0]
+        conn.commit()
+    return {"foco_segundos": total}
 
 
 def registrar_cobranca(conn, atividade_id, chave, autor):
@@ -541,8 +590,11 @@ def mover_atividade(
     """
     with _escrita(conn):
         aviso = _mover(conn, atividade_id, payload, autor, comentario_extra)
+        card = dict(_buscar(conn, atividade_id))
+        if payload.trocar_com is not None:
+            outro = _buscar(conn, payload.trocar_com)
+            card["troca"] = {"id": outro["id"], "versao": outro["atualizado_em"]}
         conn.commit()
-    card = dict(_buscar(conn, atividade_id))
     if aviso:
         card["aviso"] = aviso
     return card
@@ -567,6 +619,7 @@ def _sair_para_troca(conn: sqlite3.Connection, atv: sqlite3.Row, payload: MoverP
             409,
             {"ocupantes": ocupantes_execucao(conn)},
         )
+    _conferir_versao(outro, payload.versao_outro)
     saida = MoverPayload(
         estado=payload.destino_do_outro,
         motivo_bloqueio=payload.motivo_bloqueio,
@@ -585,6 +638,7 @@ def _mover(
 ) -> Optional[str]:
     """Corpo do movimento, sem commit (quem chama abre e fecha a transacao). Devolve o aviso."""
     atv = _buscar_ativa(conn, atividade_id)
+    _conferir_versao(atv, payload.versao)
     estado_atual = atv["estado"]
     novo = payload.estado
     aviso: Optional[str] = None

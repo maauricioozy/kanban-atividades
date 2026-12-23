@@ -27,6 +27,7 @@ from .models import (
     ClienteCriar,
     ComentarioCriar,
     CobrancaCriar,
+    FocoPayload,
     DelegarPayload,
     DevolverPayload,
     EstadoQualquer,
@@ -132,7 +133,7 @@ def _rodar_manutencao() -> None:
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI):
     db.init_db()
-    if not sessao.configurada():
+    if not sessao.configurada() and not config.dev_trust_local():
         log.warning("KANBAN_SESSION_SECRET ausente: o login por tela fica fechado (fail-closed).")
     try:
         with db.conectar() as conn:
@@ -273,7 +274,7 @@ async def middleware_auth(request: Request, call_next):
     caminho = request.url.path
     if caminho in auth.ROTAS_PUBLICAS:
         return await call_next(request)
-    if config.dev_trust_local() and auth.eh_loopback(request):
+    if config.dev_trust_local() and auth.acesso_local(request):
         request.state.autor = config.DONO
         return await call_next(request)
 
@@ -534,6 +535,7 @@ def listar_atividades(
     # n_comentarios alimenta o contador de conversa no card (subconsulta barata).
     sql = (
         "SELECT a.*, "
+        "COALESCE((SELECT SUM(segundos) FROM foco_atividade f WHERE f.atividade_id=a.id),0) AS foco_segundos, "
         "(SELECT COUNT(*) FROM comentarios c WHERE c.atividade_id = a.id) AS n_comentarios "
         "FROM atividades a WHERE 1=1"
     )
@@ -618,7 +620,10 @@ def obter_atividade(atividade_id: int):
                 (atividade_id,),
             ).fetchall()
         ]
+        foco = conn.execute("SELECT SUM(segundos) FROM foco_atividade WHERE atividade_id=?",
+                            (atividade_id,)).fetchone()[0]
     resultado = dict(row)
+    resultado["foco_segundos"] = foco or 0
     resultado["comentarios"] = comentarios
     return resultado
 
@@ -643,11 +648,18 @@ def salvar_atividade(
         antes = conn.execute("SELECT estado FROM atividades WHERE id = ?", (atividade_id,)).fetchone()
         estado_antes = antes["estado"] if antes else None
         resultado = regras.salvar_atividade(
-            conn, atividade_id, campos, payload.mover, _autor(request), versao=versao
+            conn, atividade_id, campos, payload.mover, _autor(request), versao=versao,
+            comentario=payload.comentario, chave_comentario=payload.chave_comentario,
         )
-    if resultado.get("estado") == "finalizada" and estado_antes != "finalizada":
+    if not resultado.get("repetida") and resultado.get("estado") == "finalizada" and estado_antes != "finalizada":
         tarefas_fundo.add_task(triagem.sincronizar_conclusao, resultado.get("descricao"))
     return resultado
+
+
+@app.post("/api/atividades/{atividade_id}/foco")
+def registrar_foco(atividade_id: int, dados: FocoPayload):
+    with db.conectar() as conn:
+        return regras.registrar_foco(conn, atividade_id, dados)
 
 
 @app.get("/api/atividades/{atividade_id}/eventos")
@@ -927,7 +939,7 @@ def listar_comentarios(atividade_id: int):
 @app.post("/api/atividades/{atividade_id}/comentarios", status_code=201)
 def comentar(atividade_id: int, dados: ComentarioCriar, request: Request):
     with db.conectar() as conn:
-        return regras.adicionar_comentario(conn, atividade_id, dados.texto, _autor(request))
+        return regras.adicionar_comentario(conn, atividade_id, dados.texto, _autor(request), dados.chave)
 
 
 # --- recorrencia (regras que geram ocorrencias em Priorizadas) ---------------
@@ -982,7 +994,7 @@ def fazer_login(dados: LoginReq, request: Request):
     restante = limitador.bloqueio_restante(ip)
     if restante:
         return auth.resposta_429(restante)
-    if not sessao.configurada():
+    if not sessao.configurada() and not config.dev_trust_local():
         return erro("sessao_nao_configurada", "Configuração de sessão ausente no servidor.", 503)
     if not auth.credenciais_ok(dados.usuario.strip(), dados.senha):
         limitador.registrar_falha(ip)
@@ -1046,9 +1058,11 @@ def raiz():
         cores.append(f".sq--{chave} {{ background: hsl({(190 + len(cores) * 79) % 360} 35% 48%); }}")
         nome = escape(rotulo)
         opcoes.append(f'<option value="{chave}">{nome}</option>')
-        botoes.append(f'<button type="button" class="ag-toggle" data-agencia="{chave}" aria-pressed="true">{nome}</button>')
+        botoes.append(f'<button type="button" class="ag-toggle" data-agencia="{chave}" aria-pressed="true"><i class="sq sq--{chave}"></i>{nome}</button>')
     return HTMLResponse(pagina.replace("CONFIG_ESPACOS", escape(json.dumps(config.ESPACOS)))
                         .replace("CONFIG_DONO", escape(config.DONO))
+                        .replace("CONFIG_INICIAL", escape(config.DONO[0].upper()))
+                        .replace("CONFIG_NOME", escape(config.DONO.replace("_", " ").replace(".", " ").title()))
                         .replace("<!-- cores-espacos -->", "<style>" + "".join(cores) + "</style>")
                         .replace("<!-- opcoes-espacos -->", "".join(opcoes))
                         .replace("<!-- botoes-espacos -->", "".join(botoes)))

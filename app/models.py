@@ -199,11 +199,13 @@ class MoverPayload(BaseModel):
     motivo_bloqueio: Optional[str] = Field(default=None, max_length=MAX_TEXTO_BLOQUEIO)
     condicao_desbloqueio: Optional[str] = Field(default=None, max_length=MAX_TEXTO_BLOQUEIO)
     data_revisao: DataISO = None
+    versao: Optional[str] = Field(default=None, max_length=40)
     # Aceito e ignorado (clientes antigos): não existe forma de furar o teto de execução.
     confirmar_wip: bool = False
     # Troca atômica: entra este card em execução e o card `trocar_com` sai para `destino_do_outro`.
     # Com destino_do_outro = "travada", os 3 campos de bloqueio acima valem para o card que sai.
     trocar_com: Optional[int] = None
+    versao_outro: Optional[str] = Field(default=None, max_length=40)
     destino_do_outro: Optional[Literal["priorizada", "travada", "finalizada", "banco"]] = None
     # Desfazer do front: se a vaga de execução já foi ocupada, o card volta para Priorizadas.
     desfazer: bool = False
@@ -215,6 +217,13 @@ class ReordenarPayload(BaseModel):
     ids: List[int] = Field(max_length=MAX_IDS_COLUNA)
 
 
+class FocoPayload(BaseModel):
+    # Um trecho contínuo do relógio, do início até a pausa ou conclusão.
+    chave: str = Field(min_length=8, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
+    inicio_ms: int = Field(ge=1000000000000, le=4102444800000)
+    segundos: int = Field(ge=1, le=5400)
+
+
 class SalvarPayload(BaseModel):
     """v4 (B10): edita e, se pedido, move o card numa transacao so (o Salvar do drawer).
 
@@ -223,6 +232,8 @@ class SalvarPayload(BaseModel):
     campos: AtividadeEditar = Field(default_factory=AtividadeEditar)
     versao: Optional[str] = Field(default=None, max_length=40)
     mover: Optional[MoverPayload] = None
+    comentario: Optional[str] = Field(default=None, max_length=MAX_COMENTARIO)
+    chave_comentario: Optional[str] = Field(default=None, min_length=8, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
 
 
 class DelegarPayload(BaseModel):
@@ -276,6 +287,7 @@ class RecorrenciaCriar(BaseModel):
 
 
 class ComentarioCriar(BaseModel):
+    chave: Optional[str] = Field(default=None, min_length=8, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
     texto: str = Field(min_length=1, max_length=MAX_COMENTARIO)
 
     @field_validator("texto")

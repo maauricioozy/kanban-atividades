@@ -1,8 +1,9 @@
 // Visão Hoje e badge da lateral. Módulo nativo (R8); a entrada é /static/app.js.
 import { ICONE_CHECK, LABELS_AGENCIA, estado, iniciais } from "./estado.js";
 import { api, apiJSON } from "./api.js";
-import { $, clienteVisivel, el, fmtData, hojeISO, inicioSemanaISO, plural, toast } from "./util.js";
+import { $, clienteVisivel, compararPorPrazo, el, fmtData, hojeISO, inicioSemanaISO, plural, toast } from "./util.js";
 import { bancoVencido, limiteExec, pedirMovimento, textoVagas } from "./regras.js";
+import { botaoIniciar, botaoFoco, painelDecisao } from "./diario.js";
 import { finalizarCardRapido } from "./quadro.js";
 import { mostrarVisao } from "./navegacao.js";
 import { TEXTO_FALHA_REDE, avisoCalmo, esqueletoPaineis, estadoVazio, iniciarDicas } from "./telas.js";
@@ -35,11 +36,18 @@ export async function abrirHoje() {
       apiJSON("/api/atividades"),
       apiJSON("/api/delegadas").catch(() => { delegadasErro = true; return { itens: [] }; }),
     ]);
+    if (estado.modo !== "hoje") return false;
     estado.atividades = atividades;
+    estado.listaCompleta = true;
+    estado.cargaPendente = delegadasErro;
     renderHoje(atividades, deleg.itens || [], { delegadasErro });
+    return !delegadasErro;
   } catch (e) {
+    estado.cargaPendente = true;
     grade.innerHTML = "";
+    $("hoje-resumo").textContent = "";
     avisoCalmo(grade, "Não consegui montar o painel de hoje", TEXTO_FALHA_REDE, abrirHoje);
+    return false;
   }
 }
 export function painelHoje(titulo, sub, cont) {
@@ -150,20 +158,21 @@ export function renderHoje(atividades, delegadas, opts) {
   const grade = $("hoje-grade");
   grade.innerHTML = "";
   const hoje = hojeISO();
-  const porOrdem = (a, b) => (a.ordem - b.ordem) || (a.id - b.id);
-  const emExec = atividades.filter((a) => a.estado === "em_execucao").sort(porOrdem);
-  const vencem = atividades.filter((a) => a.estado === "priorizada" && a.previsao_conclusao && a.previsao_conclusao <= hoje)
-    .sort((a, b) => String(a.previsao_conclusao).localeCompare(String(b.previsao_conclusao)));
-  const revisar = atividades.filter((a) => a.estado === "travada" && a.data_revisao && a.data_revisao <= hoje)
-    .sort((a, b) => String(a.data_revisao).localeCompare(String(b.data_revisao)));
+  const emExec = atividades.filter(a => a.estado === "em_execucao").sort(compararPorPrazo);
+  const devido = a => a.previsao_conclusao && a.previsao_conclusao <= hoje;
+  const execDevidas = emExec.filter(devido);
+  const vencem = atividades.filter(a => a.estado === "priorizada" && devido(a)).sort(compararPorPrazo);
+  const revisar = atividades.filter(a => a.estado === "travada" && (devido(a) || !a.data_revisao || a.data_revisao <= hoje))
+    .sort(compararPorPrazo);
   const cobrar = delegadas.filter((a) => a.checkin_status === "vencido" || a.checkin_status === "hoje");
-  const priorizadas = atividades.filter((a) => a.estado === "priorizada").sort(porOrdem);
+  const priorizadas = atividades.filter((a) => a.estado === "priorizada").sort(compararPorPrazo);
   const bancoVencidos = atividades.filter((a) => bancoVencido(a, hoje)).length;
 
   const resumo = $("hoje-resumo");
   resumo.innerHTML = "";
   const addR = (t, c) => resumo.appendChild(el("span", c || "", t));
   addR(emExec.length + " de " + limiteExec() + " em execução, " + textoVagas(emExec.length), emExec.length >= limiteExec() ? "morno" : "");
+  if (execDevidas.length) addR(plural(execDevidas.length, "prazo em execução até hoje", "prazos em execução até hoje"), "quente");
   if (vencem.length) addR(plural(vencem.length, "priorizada vence ou venceu", "priorizadas vencem ou venceram"), "quente");
   if (revisar.length) addR(plural(revisar.length, "travada para revisar", "travadas para revisar"), "morno");
   if (cobrar.length) addR(plural(cobrar.length, "delegada para cobrar", "delegadas para cobrar"), "quente");
@@ -173,10 +182,14 @@ export function renderHoje(atividades, delegadas, opts) {
   grade.appendChild(esq);
   grade.appendChild(dir);
 
+  esq.appendChild(painelDecisao(emExec, priorizadas, revisar));
   const pExec = painelHoje("Em execução agora", "O que está na sua mão neste momento. Cabem " + limiteExec() + ".", emExec.length + " de " + limiteExec());
   pExec.classList.add("hpainel--exec");
   if (!emExec.length) pExec.appendChild(el("p", "hpainel__vazio", "Nada em execução agora."));
-  emExec.forEach((a) => pExec.appendChild(linhaHoje(a, { meta: clienteVisivel(a.cliente), chip: a.previsao_conclusao ? chipPrazo(a, hoje) : null })));
+  emExec.forEach(a => pExec.appendChild(linhaHoje(a, {
+    meta: clienteVisivel(a.cliente), chip: a.previsao_conclusao ? chipPrazo(a, hoje) : null,
+    acoes: [botaoFoco(a), icoAcao(ICONE_CHECK, "Concluir " + a.titulo, e => { e.stopPropagation(); finalizarCardRapido(a.id, a.estado, e.currentTarget); })]
+  })));
   controlePuxarPriorizada(pExec, emExec, priorizadas, hoje);
   esq.appendChild(pExec);
 
@@ -184,16 +197,17 @@ export function renderHoje(atividades, delegadas, opts) {
     const p = painelHoje("Priorizadas que vencem", "Puxe para a execução, mude o prazo ou conclua.", vencem.length);
     vencem.forEach((a) => {
       const acao = icoAcao(ICONE_CHECK, "Concluir " + a.titulo, (e) => { e.stopPropagation(); finalizarCardRapido(a.id, a.estado, e.currentTarget); });
-      p.appendChild(linhaHoje(a, { meta: clienteVisivel(a.cliente), chip: chipPrazo(a, hoje), acoes: [acao], acesa: a.previsao_conclusao < hoje }));
+      p.appendChild(linhaHoje(a, { meta: clienteVisivel(a.cliente), chip: chipPrazo(a, hoje), acoes: [botaoIniciar(a), acao], acesa: a.previsao_conclusao < hoje }));
     });
     esq.appendChild(p);
   }
 
   if (revisar.length) {
-    const p = painelHoje("Travadas para revisar", "A data de revisão chegou: destravou, segue travada ou morre?", revisar.length);
-    revisar.forEach((a) => {
-      const acesa = a.data_revisao < hoje;
-      p.appendChild(linhaHoje(a, { meta: clienteVisivel(a.cliente), motivo: a.motivo_bloqueio || "", chip: acesa ? chipHoje("hchip--vencido", "revisão venceu") : chipHoje("hchip--hoje", "revisar hoje"), acesa }));
+    const p = painelHoje("Bloqueios", "Confira a condição de liberação e as duas datas.", revisar.length);
+    revisar.forEach(a => {
+      const acesa = (a.data_revisao && a.data_revisao < hoje) || (devido(a) && a.previsao_conclusao < hoje);
+      const datas = ["Prazo " + (fmtData(a.previsao_conclusao) || "em aberto"), "Revisão " + (fmtData(a.data_revisao) || "pendente")];
+      p.appendChild(linhaHoje(a, { meta: datas.join("  ·  "), motivo: [a.motivo_bloqueio, a.condicao_desbloqueio].filter(Boolean).join(" → "), acesa }));
     });
     dir.appendChild(p);
   }
@@ -270,8 +284,10 @@ export function renderHoje(atividades, delegadas, opts) {
   pRitmo.appendChild(menores);
   dir.appendChild(pRitmo);
   iniciarDicas();
-  if (!vencem.length && !revisar.length && !cobrar.length) estadoVazio(esq, "sol", "Nenhum prazo, revisão ou cobrança pendente. Dia limpo para executar.", null, true);
+  if (!opts.delegadasErro && !execDevidas.length && !vencem.length && !revisar.length && !cobrar.length && !bancoVencidos) estadoVazio(esq, "sol", "Nenhum prazo, revisão ou cobrança pendente. Dia limpo para executar.", null, true);
   if (window.MK) window.MK.init(grade);
+  window.focoAtividade?.atualizar();
+  if ($("dlg-semana").open) window.renderSemana?.();
 }
 export async function puxarPriorizadaSelecionada(id, titulo, botao, erro) {
   botao.disabled = true;

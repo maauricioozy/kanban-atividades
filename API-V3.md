@@ -81,7 +81,7 @@ simultâneas não passam do teto.
   "mensagem": "Limite de trabalho em execução atingido (3/3). Termine, trave ou troque um card antes de puxar outro. Em execução agora: #12 Relatório; #15 Roteiro; #20 Proposta. Para trocar, repita o movimento com trocar_com (o id de um deles) e destino_do_outro (priorizada, travada, finalizada ou banco).",
   "atual": 3,
   "limite": 3,
-  "ocupantes": [{"id": 12, "titulo": "Relatório", "agencia": "boreal", "cliente": "TML", "prioridade": "P2", "data_inicio": "2026-11-09"}]
+  "ocupantes": [{"id": 12, "titulo": "Relatório", "agencia": "trabalho", "cliente": "Ateliê Kiwi", "prioridade": "P2", "data_inicio": "2026-11-09"}]
 }
 ```
 
@@ -113,7 +113,7 @@ Mensagens de validação que o front vai encontrar:
 | Data que não existe | `<campo>: a data 2026-02-30 não existe no calendário.` |
 | PUT com null em obrigatório | `<campo> é obrigatório e não pode ser nulo.` (titulo, agencia, cliente, prioridade) |
 | Texto só com espaços | `titulo não pode ficar vazio.` (vale para titulo, cliente e texto de comentário) |
-| Valor fora da lista | `Valor inválido em agencia: use 'atlas', 'boreal' ou 'pessoal'.` |
+| Valor fora da lista | `Valor inválido em agencia: use 'trabalho', 'estudos' ou 'casa'.` |
 | Campo ausente | `Campo obrigatório ausente: titulo.` |
 | Lote sem data | `Para reagendar, informe a data (AAAA-MM-DD).` |
 | Lote sem estado | `Para mover em lote, informe o estado de destino.` |
@@ -144,7 +144,7 @@ devolvem o card. Novos na v3 em destaque:
   "prompt_modelos": "",
   "estado": "banco",
   "prioridade": "P2",
-  "agencia": "boreal",
+  "agencia": "trabalho",
   "cliente": "Cliente Exemplo",
   "origem": "manual",
   "ordem": 0,
@@ -289,7 +289,7 @@ Novo campo opcional `chave` (até 200 caracteres) para idempotência.
 ```json
 {
   "titulo": "Revisar LP",
-  "agencia": "boreal",
+  "agencia": "trabalho",
   "cliente": "Cliente Exemplo",
   "prioridade": "P2",
   "previsao_conclusao": "2026-10-10",
@@ -630,7 +630,7 @@ Exemplo de agente criando card idempotente:
 ```bash
 curl -X POST https://kanban.example.invalid/api/atividades \
   -H "Authorization: Bearer $KANBAN_TOKEN" -H "Content-Type: application/json" \
-  -d '{"titulo":"Enviar proposta","agencia":"boreal","cliente":"Cliente Exemplo","previsao_conclusao":"2026-10-10","chave":"reuniao-42#item-1"}'
+  -d '{"titulo":"Enviar proposta","agencia":"trabalho","cliente":"Cliente Exemplo","previsao_conclusao":"2026-10-10","chave":"reuniao-42#item-1"}'
 ```
 
 ## 6. Migrações do banco (`PRAGMA user_version`)

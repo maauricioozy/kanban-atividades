@@ -85,6 +85,7 @@ async function dropIn(page, column) {
       });
       await page.route('https://fonts.googleapis.com/**', route => route.abort());
       await page.route('https://fonts.gstatic.com/**', route => route.abort());
+      await page.addInitScript(() => localStorage.setItem('kanban-layout', 'completo'));
       await page.goto('http://127.0.0.1:' + server.address().port);
       await page.locator('#board .card[data-id="1"]').waitFor();
       if (['response-mid-drag', 'previous-move-response', 'response-before-start', 'block-cancel', 'block-confirm', 'execucao-cheia'].includes(scenario)) {
@@ -131,10 +132,10 @@ async function dropIn(page, column) {
           assert.equal(moves.length, 0);
           assert.equal(data.find(a => a.id === 1).estado, 'banco');
           assert.equal(await page.locator('.coluna--banco .card[data-id="1"]').count(), 1);
-          assert.equal(await page.locator('.coluna--em_execucao .coluna__contador').innerText(), '3 de 3');
+          assert.equal(await page.locator('.coluna--em_execucao .coluna__contador').innerText(), '3/3');
           assert.equal(await page.locator('.coluna--em_execucao.is-cheia').count(), 1);
           await page.evaluate(() => { estado.filtros.ocultas = ['atlas']; render(); });
-          assert.equal(await page.locator('.coluna--em_execucao .coluna__contador').innerText(), '3 de 3');
+          assert.equal(await page.locator('.coluna--em_execucao .coluna__contador').innerText(), '3/3');
           assert.equal(await page.locator('.coluna--em_execucao .card').count(), 2);
           await page.evaluate(() => { estado.filtros.ocultas = []; render(); });
         }

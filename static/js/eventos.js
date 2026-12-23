@@ -6,8 +6,9 @@ import { atualizarDatalist, popularSelectClientes } from "./regras.js";
 import { abrirFiltros, lerFiltros, limparFiltros, restaurarFiltros } from "./filtros.js";
 import { atualizarFaixa, carregarBoard, desenharEsqueleto, render, verificarAtualizacao } from "./quadro.js";
 import { VISOES, abrirLateral, irPara, mostrarVisao, moverIndicadorNav } from "./navegacao.js";
-import { abrirLeitor, abrirNova, alternarEdicaoParte, ajustarAltura, ajustarAlturasDrawer, atualizarBlocoBloqueio, atualizarBotaoCadastrar, atualizarPrevias, atualizarRotuloPrazo, cadastrarClienteAtual, cancelarAtividade, cancelarRecorrenciaAtual, carregarHistorico, comentar, confirmarNoBotao, copiarCampoDrawer, copiarTexto, criarRecorrenciaAtual, devolverAtividadeAtual, excluirAtividade, fecharMenuAcoes, mostrarAbaTimeline, renderTimeline, salvarCard, setPrioridadeForm } from "./drawer.js";
+import { fecharComRascunho, ligarRascunhos, abrirLeitor, abrirNova, alternarEdicaoParte, ajustarAltura, ajustarAlturasDrawer, atualizarBlocoBloqueio, atualizarBotaoCadastrar, atualizarPrevias, atualizarRotuloPrazo, cadastrarClienteAtual, cancelarAtividade, cancelarRecorrenciaAtual, carregarHistorico, comentar, confirmarNoBotao, copiarCampoDrawer, copiarTexto, criarRecorrenciaAtual, devolverAtividadeAtual, excluirAtividade, fecharMenuAcoes, mostrarAbaTimeline, renderTimeline, salvarCard, setPrioridadeForm } from "./drawer.js";
 import { confirmar } from "./modais.js";
+import { iniciarDiario, mudarLayout } from "./diario.js";
 import { alternarTema, sair } from "./tema.js";
 import { abrirPop, onTeclaGlobal } from "./atalhos.js";
 import { renderTriagem, atualizarBadgeTriagem } from "./triagem.js";
@@ -43,8 +44,15 @@ export function ligarEventos() {
   let tBusca = null;
   $("filtro-busca").addEventListener("input", () => { clearTimeout(tBusca); tBusca = setTimeout(() => { lerFiltros(); render(); }, 160); });
   $("filtro-busca").addEventListener("keydown", (e) => { if (e.key === "Escape") { $("filtro-busca").value = ""; lerFiltros(); render(); e.preventDefault(); $("filtro-busca").focus({ preventScroll: true }); } });
-  ["filtro-prioridade", "filtro-esconder-concluidas", "filtro-semana", "filtro-atrasadas", "filtro-agendadas", "filtro-cliente"].forEach((id) => {
+  ["filtro-prioridade", "filtro-esconder-concluidas", "filtro-semana", "filtro-atrasadas", "filtro-cliente"].forEach((id) => {
     $(id).addEventListener("change", () => { lerFiltros(); render(); });
+  });
+  $("filtro-agendadas").addEventListener("change", e => {
+    lerFiltros();
+    if (e.target.checked) {
+      abrirFiltros(false);
+      mudarLayout("banco");
+    } else render();
   });
   document.querySelectorAll("#filtro-agencias .ag-toggle").forEach((b) => {
     b.addEventListener("click", () => {
@@ -111,7 +119,8 @@ export function ligarEventos() {
   $("met-cliente").addEventListener("change", carregarMetricas);
 
   // Drawer
-  document.querySelectorAll("[data-fechar]").forEach((b) => b.addEventListener("click", () => $("dlg-card").close()));
+  ligarRascunhos();
+  document.querySelectorAll("[data-fechar]").forEach((b) => b.addEventListener("click", fecharComRascunho));
   $("form-card").addEventListener("submit", salvarCard);
   $("btn-comentar").addEventListener("click", comentar);
   $("f-comentario").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); comentar(); } });
@@ -125,7 +134,9 @@ export function ligarEventos() {
   $("menu-acoes").addEventListener("click", (e) => e.stopPropagation());
   // Esc com o menu aberto fecha só o menu, não o card inteiro.
   $("dlg-card").addEventListener("cancel", (e) => {
-    if (!$("menu-acoes").hidden) { e.preventDefault(); fecharMenuAcoes(); $("btn-mais-acoes").focus(); }
+    e.preventDefault();
+    if (!$("menu-acoes").hidden) { fecharMenuAcoes(); $("btn-mais-acoes").focus(); }
+    else fecharComRascunho();
   });
   $("menu-acoes").addEventListener("keydown", (e) => {
     const itens = [...$("menu-acoes").querySelectorAll("button:not([hidden])")];
@@ -152,7 +163,7 @@ export function ligarEventos() {
     $("f-previsao").value = b.dataset.dias === "seg" ? proximaSegundaISO() : somarDias(parseInt(b.dataset.dias, 10));
     $("f-previsao").classList.remove("is-invalido");
   }));
-  $("f-agencia").addEventListener("change", () => { atualizarDatalist($("f-agencia").value); atualizarBotaoCadastrar(); });
+  $("f-agencia").addEventListener("change", () => { $("f-cliente").value = ""; atualizarDatalist($("f-agencia").value); atualizarBotaoCadastrar(); });
   $("f-estado").addEventListener("change", () => { atualizarRotuloPrazo(); atualizarBlocoBloqueio(); });
   $("f-rec-cadencia").addEventListener("change", () => { $("campo-rec-intervalo").hidden = $("f-rec-cadencia").value !== "custom"; });
   $("btn-rec-criar").addEventListener("click", criarRecorrenciaAtual);
@@ -200,6 +211,8 @@ export function ligarEventos() {
 export async function iniciar() {
   desenharEsqueleto();
   ligarEventos();
+  iniciarDiario();
+  $("tema-direto").addEventListener("click", alternarTema);
   restaurarFiltros();
   try { estado.config = await apiJSON("/api/config"); }
   catch (e) { estado.config = { estados_colunas: COLUNAS_PADRAO, labels_colunas: LABELS_PADRAO, wip_limit: 3 }; }

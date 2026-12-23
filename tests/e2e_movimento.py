@@ -22,11 +22,13 @@ with sync_playwright() as pw:
     p.wait_for_timeout(900)
     # M11: chip de atrasadas liga com preenchimento e o FLIP aceita até 30 saídas
     p.evaluate("""() => { window.__fantasmas = 0; new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.classList && n.classList.contains('card--saindo')) window.__fantasmas++; }))).observe(document.body, { childList: true }); }""")
+    p.click("#btn-filtros")
     p.click(".resumo-quente")
     p.wait_for_timeout(60)
     res["m11_chip_ligando"] = p.evaluate("!!document.querySelector('.resumo-quente.is-ligando')")
     p.wait_for_timeout(600)
     res["m11_fantasmas_saindo"] = p.evaluate("window.__fantasmas")
+    p.click("#btn-filtros")
     p.click(".resumo-quente")
     p.wait_for_timeout(600)
     # M10: chip do resumo rola o número (conta animações no chip de priorizadas ao mudar a conta)

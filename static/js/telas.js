@@ -3,7 +3,7 @@ import { estado } from "./estado.js";
 import { el } from "./util.js";
 
 /* ---- Estados das telas (v4): esqueleto, vazio e aviso calmo -------------- */
-// Ilustrações de traço (96x72) na cor do texto apagado, com um único traço terracota de destaque.
+// Ilustrações de traço (96x72) na cor do texto apagado, com um único traço na cor de destaque.
 export const ARTE = {
   caixa: '<path d="M16 32h64v28a4 4 0 0 1-4 4H20a4 4 0 0 1-4-4z"/><path d="M16 32l9-16h46l9 16"/><path d="M40 44h16"/><path class="destaque" d="M48 4v14M43 13l5 5 5-5"/>',
   lupa: '<circle cx="42" cy="34" r="16"/><path d="M54 46l14 14"/><path class="destaque" d="M35 34h14"/>',

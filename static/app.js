@@ -43,9 +43,10 @@ import * as m_revisar from "./js/revisar.js";
 import * as m_metricas from "./js/metricas.js";
 import * as m_recorrencias from "./js/recorrencias.js";
 import * as m_arquivadas from "./js/arquivadas.js";
+import * as m_diario from "./js/diario.js";
 import * as m_eventos from "./js/eventos.js";
 
-for (const m of [m_estado, m_api, m_util, m_regras, m_filtros, m_quadro, m_navegacao, m_movimento, m_telas, m_drawer, m_modais, m_paleta, m_tema, m_atalhos, m_hoje, m_triagem, m_delegadas, m_revisar, m_metricas, m_recorrencias, m_arquivadas, m_eventos]) Object.assign(window, m);
+for (const m of [m_estado, m_api, m_util, m_regras, m_filtros, m_quadro, m_navegacao, m_movimento, m_telas, m_drawer, m_modais, m_paleta, m_tema, m_atalhos, m_hoje, m_triagem, m_delegadas, m_revisar, m_metricas, m_recorrencias, m_arquivadas, m_diario, m_eventos]) Object.assign(window, m);
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", m_eventos.iniciar);
 else m_eventos.iniciar();

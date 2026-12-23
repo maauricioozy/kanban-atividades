@@ -69,6 +69,7 @@ def rodar():
     with sync_playwright() as pw:
         b = pw.chromium.launch(channel="msedge", headless=True)
         ctx = b.new_context(viewport={"width": 1440, "height": 900})
+        ctx.add_init_script("try { localStorage.setItem('kanban-layout', 'completo'); } catch (e) {}")
         p = ctx.new_page()
         erros = []
         p.on("console", lambda m: erros.append(m.text) if m.type == "error" else None)
@@ -144,6 +145,7 @@ def rodar():
 
         # 4) Filtro liga e desliga: quem nunca saiu da tela continua o mesmo nó.
         ids = p.evaluate(MARCAR)
+        p.click("#frentes-quadro summary")
         p.click('#filtro-agencias [data-agencia="atlas"]')
         p.wait_for_timeout(300)
         p.click('#filtro-agencias [data-agencia="atlas"]')

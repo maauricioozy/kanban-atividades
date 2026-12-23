@@ -11,6 +11,7 @@ constante sobre BYTES UTF-8 (usuario ou senha com acento nao pode dar 500).
 """
 import base64
 import binascii
+import re
 import secrets
 from typing import Optional, Tuple
 
@@ -58,6 +59,24 @@ def ip_cliente(request: Request) -> str:
 
 def eh_loopback(request: Request) -> bool:
     return ip_cliente(request) in ("127.0.0.1", "::1", "localhost")
+
+
+def acesso_local(request: Request) -> bool:
+    """Pedido feito neste computador, pela tela do app ou por um programa do dono.
+
+    Uma página de outro site aberta no navegador também chega por 127.0.0.1. O que a
+    denuncia é o nome no Host, a Origin e o Sec-Fetch-Site, que ela não controla.
+    """
+    host = request.headers.get("host", "")
+    if not eh_loopback(request) or not re.fullmatch(r"(127\.0\.0\.1|localhost|\[::1\])(:\d+)?", host):
+        return False
+    origem = request.headers.get("origin")
+    if origem and origem != f"{request.url.scheme}://{host}":
+        return False
+    if request.headers.get("sec-fetch-site", "none") in ("none", "same-origin"):
+        return True
+    # Link de outro site que só abre a página do quadro.
+    return request.method == "GET" and request.headers.get("sec-fetch-mode") == "navigate"
 
 
 def separar_authorization(header: Optional[str]) -> Tuple[str, str]:

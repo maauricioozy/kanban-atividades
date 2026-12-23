@@ -16,9 +16,8 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="/static/interface.css?v=1" />
-  <link rel="stylesheet" href="/static/tokens.css?v=2" />
+  <link rel="stylesheet" href="/static/interface.css?v=2" />
+  <link rel="stylesheet" href="/static/tokens.css?v=3" />
   <style>
     /* Login nos tokens do app (tokens.css). O painel da marca é grafite nos dois temas. */
     :root {
@@ -53,7 +52,7 @@
       margin: 0 0 var(--e-4); font-family: var(--fonte-display); font-weight: var(--peso-titulo);
       font-size: clamp(38px, 4.6vw, 56px); line-height: 1.05; letter-spacing: -0.03em; text-wrap: balance;
     }
-    .titulo em { font-style: normal; font-weight: 800; color: var(--terra); }
+    .titulo em { font-style: normal; font-weight: 800; color: var(--destaque); }
     .sub { margin: 0; max-width: 40ch; font-size: var(--t-16); line-height: var(--lh-16); color: var(--marca-tx-2); }
     .kanban { display: flex; gap: var(--e-2); margin-top: var(--e-8); }
     .mk {
@@ -87,17 +86,17 @@
       background: var(--sup-elevada); border: 1px solid var(--linha-forte); border-radius: var(--r-controle);
       transition: border-color var(--dur-hover) var(--curva), box-shadow var(--dur-hover) var(--curva);
     }
-    .campo input:focus { outline: none; border-color: var(--terra); box-shadow: 0 0 0 3px var(--terra-lavado); }
+    .campo input:focus { outline: none; border-color: var(--destaque); box-shadow: 0 0 0 3px var(--destaque-lavado); }
     .linha { display: flex; align-items: center; margin-bottom: var(--e-5); font-size: var(--t-13); line-height: var(--lh-13); color: var(--tx-2); }
     .chk { display: flex; align-items: center; gap: var(--e-2); cursor: pointer; font-weight: var(--peso-medio); user-select: none; }
-    .chk input { accent-color: var(--terra-forte); width: 16px; height: 16px; }
-    .erro { min-height: var(--lh-13); margin-bottom: var(--e-3); font-size: var(--t-13); line-height: var(--lh-13); font-weight: var(--peso-medio); color: var(--terra-tinta); }
+    .chk input { accent-color: var(--destaque-forte); width: 16px; height: 16px; }
+    .erro { min-height: var(--lh-13); margin-bottom: var(--e-3); font-size: var(--t-13); line-height: var(--lh-13); font-weight: var(--peso-medio); color: var(--alerta-tinta); }
     .btn {
       width: 100%; height: var(--e-11); padding: 0 var(--e-4); font: inherit; font-size: var(--t-14); font-weight: var(--peso-forte);
-      color: var(--sobre-terra); background: var(--terra-forte); border: 0; border-radius: var(--r-controle); cursor: pointer;
+      color: var(--sobre-destaque); background: var(--destaque-forte); border: 0; border-radius: var(--r-controle); cursor: pointer;
       transition: background-color var(--dur-hover) var(--curva), scale var(--dur-toque) var(--curva);
     }
-    .btn:hover { background: var(--terra-forte-2); }
+    .btn:hover { background: var(--destaque-forte-2); }
     .btn:active:not(:disabled) { scale: .98; }
     .btn:disabled { opacity: 0.7; cursor: default; }
     .rod { margin-top: var(--e-6); font-size: var(--t-13); line-height: var(--lh-13); color: var(--tx-3); text-align: center; }

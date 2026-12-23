@@ -3,7 +3,7 @@ import { estado } from "./estado.js";
 import { $, toast } from "./util.js";
 import { colunas, escolherTroca, execCheia, labelColuna, limiteExec, ocupantesLocais, pedirMovimento, pintarContadorExec, tituloDe } from "./regras.js";
 import { aplicarFiltros } from "./filtros.js";
-import { atualizarResumo, carregarBoard, comemorarConclusao, pontoDe, recusarColunaCheia, render } from "./quadro.js";
+import { atualizarResumo, carregarBoard, comemorarConclusao, oferecerDesfazer, pontoDe, recusarColunaCheia, render } from "./quadro.js";
 import { pedirBloqueio } from "./modais.js";
 
 /* ---- Arrastar e soltar -------------------------------------------------- */
@@ -64,6 +64,10 @@ export function aplicarMoveLocal(id, destino) {
   atualizarContadores();
 }
 export function persistirMover(id, origem, payload, ponto) {
+  const antes = { ...estado.atividades.find(a => a.id === id), id, estado: origem };
+  if (antes.atualizado_em) payload.versao = antes.atualizado_em;
+  // O servidor ordena por prazo e prioridade. Uma coluna filtrada não pode renumerar os demais.
+  if (payload.ids_coluna && payload.ids_coluna.length !== estado.atividades.filter(a => a.estado === payload.estado).length) delete payload.ids_coluna;
   enfileirar(async () => {
     try {
       const r = await pedirMovimento(id, payload);
@@ -73,7 +77,10 @@ export function persistirMover(id, origem, payload, ponto) {
         toast("Nada mudou: o card voltou para " + labelColuna(origem) + ".", "aviso");
       } else {
         if (r.aviso) toast(r.aviso, "aviso");
-        if (payload.estado === "finalizada") comemorarConclusao(ponto, origem);
+        if (payload.estado === "finalizada") {
+          comemorarConclusao(ponto, origem);
+          oferecerDesfazer(antes, r);
+        }
       }
     } catch (e) {
       // Falhou: o card volta para onde estava (o reSync reconstrói do servidor).
@@ -85,9 +92,11 @@ export function persistirMover(id, origem, payload, ponto) {
   });
 }
 export function moverDireto(id, destino, extra) {
+  const a = estado.atividades.find(x => x.id === id);
+  if (a && destino === "finalizada") return persistirMover(id, a.estado, { estado: destino });
   enfileirar(async () => {
     try {
-      const r = await pedirMovimento(id, Object.assign({ estado: destino }, extra || {}));
+      const r = await pedirMovimento(id, Object.assign({ estado: destino, versao: a?.atualizado_em }, extra || {}));
       if (r && r.aviso) toast(r.aviso, "aviso");
     } catch (e) { toast("Não consegui mover o card: " + e.message, "erro"); }
     reSync();

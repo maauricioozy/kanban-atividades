@@ -155,12 +155,15 @@ def coletar(conn: sqlite3.Connection, periodo: int = 30,
         filtros_par + jpar,
     ).fetchall()
     itens, dias_list = [], []
+    dias_agencia = {a: [] for a in AGENCIAS}
     for r in cic_rows:
         di, dc = _parse(r["data_inicio"]), _parse(r["data_conclusao"])
         if not di or not dc:
             continue
         dd = max((dc - di).days, 0)
         dias_list.append(dd)
+        if r["agencia"] in dias_agencia:
+            dias_agencia[r["agencia"]].append(dd)
         itens.append({"titulo": r["titulo"], "agencia": r["agencia"],
                       "cliente": r["cliente"], "dias": dd})
     concl = int(conn.execute("SELECT COUNT(*) AS n " + base + janela, filtros_par + jpar).fetchone()["n"])
@@ -187,7 +190,19 @@ def coletar(conn: sqlite3.Connection, periodo: int = 30,
         for x in por_dia
     ]
 
+    foco = [dict(r) for r in conn.execute(
+        "SELECT a.id, a.titulo, a.agencia, a.cliente, SUM(f.segundos) AS segundos "
+        "FROM foco_atividade f JOIN atividades a ON a.id=f.atividade_id "
+        "WHERE a.estado != 'excluida' AND f.dia BETWEEN ? AND ?" + filtros_sql +
+        " GROUP BY a.id ORDER BY segundos DESC, a.id", jpar + filtros_par,
+    )]
+    for frente in por_agencia:
+        amostra = dias_agencia[frente["agencia"]]
+        frente["ciclo_dias"] = round(statistics.mean(amostra), 1) if amostra else None
+        frente["com_inicio"] = len(amostra)
+        frente["foco_segundos"] = sum(x["segundos"] for x in foco if x["agencia"] == frente["agencia"])
     return {
+        "foco": foco,
         "periodo": periodo,
         "de": _iso(data_de),
         "ate": _iso(hoje),

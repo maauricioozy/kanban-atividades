@@ -1,5 +1,24 @@
 # Histórico de mudanças
 
+## 1.1.0 (23/12/2026)
+
+Abrir ficou simples:
+
+- No Windows, dois cliques em `iniciar.bat` preparam tudo e abrem o quadro. `exemplo.bat` abre um quadro de demonstração. No Mac e no Linux, `./iniciar.sh`.
+- No próprio computador não precisa mais de senha. Em um servidor, a senha continua obrigatória.
+- O exemplo agora parece uma vida de verdade: trabalho, estudos e casa, com histórico, delegações e recorrências.
+
+O quadro mudou:
+
+- Visão **Meu dia**, só com o que importa agora, e **Quadro completo**, com todas as colunas.
+- **Focar** direto no cartão, com o tempo gasto registrado, e seis sons de concentração.
+- Verde-jade para ação e âmbar para o que pede atenção, no claro e no escuro.
+- O contador de **Em execução** mostra sempre "3/3". Antes ele trocava de formato conforme o clique.
+
+Dá para configurar mais: `KANBAN_EQUIPE` define para quem você delega e `KANBAN_FUSO` define o fuso horário. Os espaços de fábrica passaram a ser Trabalho, Estudos e Casa.
+
+Quem já usa a 1.0 só precisa abrir a versão nova: os cartões e os espaços que já têm cartão continuam lá.
+
 ## 1.0.1
 
 Corrige o total "nesta semana" da tela Hoje, que ficava em 0 no fim da página em janelas altas.
