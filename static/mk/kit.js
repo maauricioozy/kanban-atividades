@@ -40,7 +40,7 @@
               if (fn) fn(e.target);
             });
           },
-          { rootMargin: "0px 0px -12% 0px", threshold: 0.01 }
+          { threshold: 0.01 } // sem margem: o último item da página também precisa disparar
         )
       : null;
 
