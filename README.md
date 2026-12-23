@@ -223,7 +223,7 @@ deploy/     serviço do systemd e cópia de segurança
 ### Testes
 
 ```sh
-pip install -r requirements.txt -r requirements-dev.txt
+pip install -r tests/requirements.txt
 python -m pytest -q        # regras e API, em bancos temporários
 python tests/abrir.py      # abre como uma pessoa abriria e confere se os cartões ficam
 python tests/e2e.py        # telas; pede o pacote playwright e o Microsoft Edge
@@ -235,7 +235,7 @@ Sem o `--abrir`, o `python run_local.py` só deixa entrar com senha. Preencha `K
 
 ### API e integrações
 
-`python gerir_tokens.py criar automacao` mostra um token uma única vez. Use em `Authorization: Bearer <token>`, e `revogar automacao` cancela na hora. O contrato completo está em [API-V3.md](API-V3.md). O campo `agencia` guarda a chave do espaço, nome mantido por compatibilidade.
+`python gerir_tokens.py criar automacao` mostra um token uma única vez. Use em `Authorization: Bearer <token>`, e `revogar automacao` cancela na hora. O contrato completo está em [API-V3.md](docs/API-V3.md). O campo `agencia` guarda a chave do espaço, nome mantido por compatibilidade.
 
 | Linha do `.env` | O que liga |
 |---|---|
@@ -244,11 +244,11 @@ Sem o `--abrir`, o `python run_local.py` só deixa entrar com senha. Preencha `K
 | `KANBAN_CONECTOR_BASE` e `KANBAN_CONECTOR_LEGADO=1` | Conector antigo de triagem e recibos |
 | `KANBAN_DB` | Outro caminho para o banco |
 
-Quer melhorar alguma coisa? Comece pelo [CONTRIBUTING.md](CONTRIBUTING.md). Achou uma falha de segurança? Veja o [SECURITY.md](SECURITY.md).
+Quer melhorar alguma coisa? Comece pelo [CONTRIBUTING.md](.github/CONTRIBUTING.md). Achou uma falha de segurança? Veja o [SECURITY.md](.github/SECURITY.md).
 
 ## Licença e créditos
 
-Código aberto sob a [licença MIT](LICENSE): use, mude e distribua, mantendo o aviso de autoria. O arrastar e soltar é do [SortableJS](https://github.com/SortableJS/Sortable), também MIT ([aviso completo](LICENCAS-DE-TERCEIROS.md)).
+Código aberto sob a [licença MIT](LICENSE): use, mude e distribua, mantendo o aviso de autoria. O arrastar e soltar é do [SortableJS](https://github.com/SortableJS/Sortable), também MIT ([aviso completo](docs/LICENCAS-DE-TERCEIROS.md)).
 
 Feito por Maurício Ribeiro.
 

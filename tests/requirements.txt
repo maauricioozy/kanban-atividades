@@ -1,0 +1,4 @@
+# Peças para rodar os testes. O app só precisa do requirements.txt da pasta principal.
+-r ../requirements.txt
+pytest==9.1.1
+httpx==0.28.1

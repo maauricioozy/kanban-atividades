@@ -9,7 +9,7 @@ Abra uma [issue](https://github.com/maauricioozy/kanban-atividades/issues/new/ch
 ## Mudar o código
 
 1. Faça um fork e crie um ramo.
-2. Instale as peças: `pip install -r requirements.txt -r requirements-dev.txt`.
+2. Instale as peças: `pip install -r tests/requirements.txt`.
 3. Rode o quadro de exemplo com `python run_local.py --demo` e veja a mudança na tela, no claro e no escuro.
 4. Rode `python -m pytest -q`. Se a mudança mexe no jeito de abrir o app, rode também `python tests/abrir.py`.
 5. Abra o pull request contando o que muda para quem usa.

@@ -228,7 +228,7 @@ deploy/     systemd service and backup
 ### Tests
 
 ```sh
-pip install -r requirements.txt -r requirements-dev.txt
+pip install -r tests/requirements.txt
 python -m pytest -q        # rules and API, on temporary databases
 python tests/abrir.py      # opens the app the way a person would and checks that cards persist
 python tests/e2e.py        # screens; needs the playwright package and Microsoft Edge
@@ -240,7 +240,7 @@ Without `--abrir`, `python run_local.py` only lets you in with a password. Fill 
 
 ### API and integrations
 
-`python gerir_tokens.py criar automation` shows a token once. Send it as `Authorization: Bearer <token>`, and `revogar automation` cancels it right away. The full contract is in [API-V3.md](API-V3.md) (in Portuguese). The `agencia` field holds the space key, a name kept for compatibility.
+`python gerir_tokens.py criar automation` shows a token once. Send it as `Authorization: Bearer <token>`, and `revogar automation` cancels it right away. The full contract is in [API-V3.md](docs/API-V3.md) (in Portuguese). The `agencia` field holds the space key, a name kept for compatibility.
 
 | Line in `.env` | What it turns on |
 |---|---|
@@ -249,11 +249,11 @@ Without `--abrir`, `python run_local.py` only lets you in with a password. Fill 
 | `KANBAN_CONECTOR_BASE` and `KANBAN_CONECTOR_LEGADO=1` | The older triage and receipts connector |
 | `KANBAN_DB` | Another path for the database |
 
-Want to improve something? Start with [CONTRIBUTING.md](CONTRIBUTING.md). Found a security problem? See [SECURITY.md](SECURITY.md).
+Want to improve something? Start with [CONTRIBUTING.md](.github/CONTRIBUTING.md). Found a security problem? See [SECURITY.md](.github/SECURITY.md).
 
 ## License and credits
 
-Open source under the [MIT license](LICENSE): use it, change it and share it, keeping the copyright notice. Drag and drop comes from [SortableJS](https://github.com/SortableJS/Sortable), also MIT ([full notice](LICENCAS-DE-TERCEIROS.md)).
+Open source under the [MIT license](LICENSE): use it, change it and share it, keeping the copyright notice. Drag and drop comes from [SortableJS](https://github.com/SortableJS/Sortable), also MIT ([full notice](docs/LICENCAS-DE-TERCEIROS.md)).
 
 Made by Maurício Ribeiro.
 

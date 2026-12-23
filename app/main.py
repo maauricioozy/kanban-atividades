@@ -640,7 +640,7 @@ def editar_atividade(atividade_id: int, dados: AtividadeEditar, request: Request
 def salvar_atividade(
     atividade_id: int, payload: SalvarPayload, tarefas_fundo: BackgroundTasks, request: Request
 ):
-    """Edita e move numa transacao so (Salvar do drawer). Ver API-V3.md."""
+    """Edita e move numa transacao so (Salvar do drawer). Ver docs/API-V3.md."""
     campos = payload.campos.model_dump(exclude_unset=True)
     versao = payload.versao or campos.pop("versao", None)
     campos.pop("versao", None)
