@@ -17,6 +17,8 @@ O quadro mudou:
 
 Dá para configurar mais: `KANBAN_EQUIPE` define para quem você delega e `KANBAN_FUSO` define o fuso horário. Os espaços de fábrica passaram a ser Trabalho, Estudos e Casa.
 
+Consertado: o script de cópia de segurança do servidor não rodava no Linux. O [guia de servidor](deploy/README-deploy.md) agora tem todos os passos, e o GitHub os refaz do zero a cada mudança.
+
 Quem já usa a 1.0 só precisa abrir a versão nova: os cartões e os espaços que já têm cartão continuam lá.
 
 ## 1.0.1
