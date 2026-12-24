@@ -21,11 +21,14 @@
   <link rel="stylesheet" href="/static/mk/kit.css?v=1" />
   <link rel="stylesheet" href="/static/app.css?v=15" />
   <link rel="stylesheet" href="/static/diario.css?v=1" />
+  <link rel="stylesheet" href="/static/sons.css?v=1" />
   <script defer src="/static/sortable.min.js"></script>
   <script defer src="/static/mk/kit.js?v=1"></script>
   <script type="module" src="/static/app.js?v=39"></script>
   <script defer src="/static/pomodoro.js?v=5"></script>
-  <script defer src="/static/sons-foco.js?v=1"></script>
+  <script defer src="/static/sons-foco.js?v=2"></script>
+  <script defer src="/static/sons-player.js?v=1"></script>
+  <script defer src="/static/sons-locais.js?v=1"></script>
   <script defer src="/static/celebracao.js?v=6"></script>
 <!-- cores-espacos -->
 </head>
@@ -76,6 +79,7 @@
     </nav>
     <div class="lateral__rodape topbar__actions">
       <div id="slot-foco" class="lateral__slot"></div>
+      <div id="slot-sons" class="lateral__slot"></div>
       <div class="lateral__conta">
         <div class="conta-wrap">
           <button class="conta-btn" id="btn-conta" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-conta" title="Conta">
@@ -105,7 +109,8 @@
               <dt><kbd>N</kbd></dt><dd>Nova atividade</dd>
               <dt><kbd>/</kbd></dt><dd>Buscar no quadro</dd>
               <dt><kbd>1</kbd> a <kbd>7</kbd></dt><dd>Ir para as telas, na ordem do menu</dd>
-              <dt><kbd>F</kbd></dt><dd>Foco e sons de concentração</dd>
+              <dt><kbd>F</kbd></dt><dd>Foco (Pomodoro)</dd>
+              <dt><kbd>S</kbd></dt><dd>Abrir ou fechar Sons</dd>
               <dt><kbd>Enter</kbd></dt><dd>Abrir o card focado</dd>
               <dt><kbd>E</kbd></dt><dd>Editar o card focado</dd>
               <dt><kbd>M</kbd></dt><dd>Mover o card focado</dd>

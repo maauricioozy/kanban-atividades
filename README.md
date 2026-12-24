@@ -17,7 +17,7 @@ Um quadro de tarefas que roda no seu computador e deixa você fazer **três cois
 **[Baixar](https://github.com/maauricioozy/kanban-atividades/releases/latest/download/kanban-atividades.zip)** · **[Instalar](#instalar)** · **[Como usar](#como-usar)** · **[English](README.en.md)**
 
 <p align="center">
-  <img src="docs/demo.gif" alt="Uma tarefa é concluída, a próxima é arrastada para a vaga que abriu e o cronômetro de foco começa.">
+  <img src="docs/demo.gif" alt="Um cartão é aberto e o som de riacho continua com o painel fechado e o cronômetro parado.">
 </p>
 
 ## O que ele faz
@@ -83,7 +83,16 @@ Com o quadro em um servidor seu, o celular mostra uma coluna por vez e os botõe
   </picture>
 </p>
 
-E mais: cronômetro de foco com seis sons de concentração, tarefas que se repetem toda semana, quinzena ou mês, revisão semanal, lixeira com volta e tema claro ou escuro.
+### Som com ou sem cronômetro
+
+Em **Sons** (no celular, **Mais → Sons**), ouça um dos seis ambientes ou escolha músicas do seu aparelho. Clique na faixa para tocar. O som continua com o painel fechado, mesmo sem usar o Pomodoro. Os arquivos ficam no aparelho e a lista dura até recarregar a página.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/telas/sons-escuro.png">
+  <img src="docs/telas/sons-claro.png" alt="Painel Sons com seis ambientes, controle de volume e botão para escolher músicas do aparelho.">
+</picture>
+
+Também há tarefas que se repetem toda semana, quinzena ou mês, revisão semanal, lixeira com volta e tema claro ou escuro.
 
 ## Instalar
 
@@ -138,7 +147,8 @@ cd kanban-atividades
 | `N` | Nova atividade |
 | `/` | Busca no quadro |
 | `1` a `7` | Vai para as telas, na ordem do menu |
-| `F` | Foco e sons de concentração |
+| `F` | Foco (Pomodoro) |
+| `S` | Abre ou fecha Sons |
 | `Enter` ou `E` | Abre ou edita o cartão em foco |
 | `M` | Move o cartão em foco |
 | `C` | Conclui o cartão em foco |

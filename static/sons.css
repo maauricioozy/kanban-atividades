@@ -1,0 +1,105 @@
+/* Player de sons: botão na lateral, painel e atalho no Pomodoro. Só tokens do app. */
+
+/* ---- Lateral: abre o painel e, ao lado, toca ou pausa sem abrir nada ----- */
+.sons-lateral { display:flex; width:100%; min-height:42px; border:1px solid var(--linha-forte); border-radius:10px; background:var(--sup-elevada); transition:background-color var(--dur-hover) var(--curva), border-color var(--dur-hover) var(--curva) }
+.sons-lateral:hover { border-color:var(--tx-3) }
+.sons-lateral button { display:flex; align-items:center; border:0; border-radius:9px; background:transparent; color:var(--tx-1) }
+.sons-lateral button:hover { background:var(--sup-afundada) }
+.sons-lateral button:focus-visible { outline-offset:-2px }
+.sons-abrir { flex:1; min-width:0; gap:var(--e-2); padding:0 0 0 var(--e-3); font-size:var(--t-13); line-height:var(--lh-13); font-weight:var(--peso-forte); text-align:left }
+.sons-abrir svg { flex:none; width:16px; height:16px; color:var(--tx-3) }
+.sons-abrir__txt { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.sons-rapido { flex:none; justify-content:center; width:40px }
+.sons-rapido svg { width:16px; height:16px }
+.sons-lateral.tocando { border-color:var(--destaque-linha); background:var(--destaque-lavado) }
+.sons-lateral.tocando :is(.sons-abrir svg, .sons-rapido) { color:var(--destaque-tinta) }
+
+/* ---- Painel --------------------------------------------------------------- */
+.sons-painel {
+  position:fixed; left:calc(var(--lateral-w) + 10px); bottom:14px; z-index:61;
+  display:flex; flex-direction:column; width:340px; max-height:min(580px, calc(100dvh - 28px)); padding:14px;
+  overflow:auto; overscroll-behavior:contain; color:var(--tx-1); background:var(--sup-elevada);
+  border:1px solid var(--linha-forte); border-radius:var(--r-card); box-shadow:var(--elev-flutuante);
+}
+.sons-painel > * { flex:none }
+.sons-topo { display:flex; align-items:center; gap:var(--e-2) }
+.sons-topo strong { font:700 16px/24px var(--fonte-display) }
+.sons-status { flex:1; font-size:var(--t-12); line-height:var(--lh-12); color:var(--tx-3) }
+.sons-painel.tocando .sons-status, .sons-status.erro { color:var(--destaque-tinta); font-weight:var(--peso-forte) }
+.sons-agora { display:grid; gap:2px; margin-top:var(--e-2) }
+.sons-nome { font-size:15px; line-height:22px; font-weight:var(--peso-forte); overflow-wrap:anywhere }
+.sons-detalhe { font-size:var(--t-12); line-height:var(--lh-12); color:var(--tx-3) }
+.sons-painel input[type=range] { min-width:0; margin:0; height:28px; accent-color:var(--destaque); cursor:pointer }
+.sons-painel input[type=range]:disabled { cursor:default }
+.sons-tempo { margin-top:var(--e-1) }
+.sons-tempo input { width:100% }
+.sons-tempo > div { display:flex; justify-content:space-between; font-size:var(--t-11); line-height:var(--lh-11); color:var(--tx-3); font-variant-numeric:tabular-nums }
+
+.sons-controles { display:flex; align-items:center; justify-content:center; gap:10px; margin:var(--e-2) 0 }
+.sons-controles button { display:grid; place-items:center; width:40px; height:40px; padding:0; border:0; border-radius:10px; background:transparent; color:var(--tx-2) }
+.sons-controles button:hover { background:var(--sup-afundada); color:var(--tx-1) }
+.sons-controles button[aria-pressed=true] { background:var(--destaque-lavado); color:var(--destaque-tinta) }
+.sons-controles .fora { visibility:hidden }
+.sons-controles .sons-principal { width:48px; height:48px; border-radius:50%; background:var(--destaque-forte); color:var(--sobre-destaque) }
+.sons-controles .sons-principal:hover { background:var(--destaque-forte-2); color:var(--sobre-destaque) }
+.sons-principal svg { width:20px; height:20px }
+
+.sons-volume { display:flex; align-items:center; gap:10px; color:var(--tx-3) }
+.sons-volume svg { flex:none }
+.sons-volume input { flex:1 }
+.sons-volume output { min-width:34px; text-align:right; font-size:var(--t-12); font-variant-numeric:tabular-nums }
+
+.sons-abas { display:flex; margin-top:var(--e-2) }
+.sons-abas button { flex:1; height:32px }
+.sons-painel > .sons-lista { position:relative; flex:1 1 auto; min-height:120px; margin:var(--e-2) -6px 0; overflow-y:auto; overscroll-behavior:contain }
+.sons-item { display:flex; align-items:center; gap:var(--e-2); width:100%; min-height:36px; padding:6px 10px; border:0; border-radius:8px; background:transparent; color:var(--tx-2); text-align:left; font-size:var(--t-13); line-height:var(--lh-13) }
+.sons-item:hover { background:var(--sup-afundada); color:var(--tx-1) }
+.sons-lista .sons-item:focus-visible { outline-offset:-2px }
+.sons-item__nome { flex:1; min-width:0; overflow-wrap:anywhere }
+.sons-item small { flex:none; font-size:var(--t-11); color:var(--tx-3); font-variant-numeric:tabular-nums }
+.sons-item[aria-current] { background:var(--destaque-lavado); color:var(--tx-1); font-weight:var(--peso-forte) }
+.sons-ondas { flex:none; display:flex; align-items:flex-end; gap:2px; width:12px; height:12px; color:var(--destaque-tinta); visibility:hidden }
+.sons-item[aria-current] .sons-ondas { visibility:visible }
+.sons-ondas i { flex:1; height:100%; border-radius:1px; background:currentColor; transform:scaleY(.3); transform-origin:bottom }
+.sons-painel.tocando .sons-ondas i { animation:sons-onda 900ms ease-in-out infinite alternate }
+.sons-painel.tocando .sons-ondas i:nth-child(2) { animation-delay:-350ms }
+.sons-painel.tocando .sons-ondas i:nth-child(3) { animation-delay:-620ms }
+@media (prefers-reduced-motion:reduce) { .sons-painel.tocando .sons-ondas i { animation:none } }
+@keyframes sons-onda { from { transform:scaleY(.25) } to { transform:scaleY(1) } }
+
+/* ---- Atalho dentro do Pomodoro ------------------------------------------- */
+.pomo-painel { max-height:calc(100dvh - 30px); overscroll-behavior:contain }
+.sons-atalho { display:flex; align-items:center; gap:10px; width:100%; min-height:44px; margin-top:14px; padding:8px 10px; border:1px solid var(--linha); border-radius:9px; background:transparent; color:var(--tx-1); text-align:left }
+.sons-atalho:hover { background:var(--sup-afundada); border-color:var(--linha-forte) }
+.sons-atalho svg { flex:none; width:16px; height:16px; color:var(--tx-3) }
+.sons-atalho span { flex:1; min-width:0; display:grid }
+.sons-atalho b { font-size:var(--t-13); line-height:var(--lh-13); font-weight:var(--peso-forte) }
+.sons-atalho small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--t-12); line-height:var(--lh-12); color:var(--tx-3) }
+
+/* ---- Lateral em trilho: os dois botões empilham --------------------------- */
+@media (max-width:1180px) and (min-width:861px) {
+  .sons-lateral { flex-direction:column; width:40px }
+  .sons-abrir { flex:none; justify-content:center; height:38px; padding:0 }
+  .sons-abrir__txt { display:none }
+  .sons-rapido { width:100%; height:34px }
+}
+
+/* ---- Celular: chega pelo Mais, abre acima da barra de baixo --------------- */
+@media (max-width:860px) {
+  .sons-lateral { min-height:46px }
+  .sons-rapido { width:48px }
+  .sons-painel { left:12px; right:12px; width:auto; bottom:calc(76px + env(safe-area-inset-bottom)); max-height:calc(100dvh - 88px - env(safe-area-inset-bottom)) }
+  .sons-painel .fechar, .sons-controles button { width:44px; height:44px }
+  .sons-painel input[type=range] { height:36px }
+  .sons-abas button { height:40px }
+  .sons-item { min-height:44px; font-size:var(--t-14) }
+  .pomo-painel { max-height:calc(100dvh - 100px - env(safe-area-inset-bottom)) }
+  #btn-mais.com-som::after { content:""; position:absolute; top:10px; left:calc(50% + 10px); width:7px; height:7px; border-radius:50%; background:var(--destaque) }
+}
+@media (max-height:670px) {
+  .pomo-relogio { width:124px; height:124px }
+  .pomo-display { font-size:1.72rem }
+}
+
+.sons-locais { margin:8px 0 0; min-height:36px; font-size:var(--t-13); gap:6px }
+.sons-locais svg { width:16px; height:16px }

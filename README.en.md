@@ -17,7 +17,7 @@ A task board that runs on your own computer and lets you work on **three things 
 **[Download](https://github.com/maauricioozy/kanban-atividades/releases/latest/download/kanban-atividades.zip)** · **[Install](#install)** · **[How to use](#how-to-use)** · **[Português](README.md)**
 
 <p align="center">
-  <img src="docs/demo.gif" alt="A task is completed, the next one is dragged into the free slot and the focus timer starts.">
+  <img src="docs/demo.gif" alt="A card opens, an ambient sound plays with the panel closed, and the timer stays off.">
 </p>
 
 > [!NOTE]
@@ -86,7 +86,16 @@ With the board on a server of yours, the phone shows one column at a time and th
   </picture>
 </p>
 
-Also included: a focus timer with six concentration sounds, tasks that repeat every week, two weeks or month, a weekly review, a trash you can restore from, and light and dark themes.
+### Listen without a timer
+
+Open **Sons** (on mobile, **Mais → Sons**) to play one of six ambient sounds or choose music from your device. Select a track to play it. Playback continues when you close the panel, even with the focus timer off. Files stay on your device. Reloading clears the local playlist.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/telas/sons-escuro.png">
+  <img src="docs/telas/sons-claro.png" alt="Sounds panel with six ambient sounds, volume control and a button to select local music.">
+</picture>
+
+You can also repeat tasks weekly, every two weeks or monthly, review your week, restore deleted cards and switch between light and dark themes.
 
 ## Install
 
@@ -143,7 +152,8 @@ cd kanban-atividades
 | `N` | New task |
 | `/` | Searches the board |
 | `1` to `7` | Goes to each screen, in menu order |
-| `F` | Focus timer and concentration sounds |
+| `F` | Focus timer (Pomodoro) |
+| `S` | Opens or closes the sound player |
 | `Enter` or `E` | Opens or edits the focused card |
 | `M` | Moves the focused card |
 | `C` | Completes the focused card |

@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 1.2.0 (24/12/2026)
+
+- **Sons** tem um botão próprio ao lado de **Foco**. Toque ou pause direto na barra lateral. No celular, abra **Mais**.
+- Ouça os seis ambientes em repetição ou escolha músicas do seu aparelho. Dá para avançar, voltar, embaralhar e repetir uma faixa. A lista de arquivos dura até recarregar a página e as músicas ficam no aparelho.
+- O som continua enquanto você troca de tela ou usa o Pomodoro. Uma nova aba que começa a tocar pausa a anterior.
+
 ## 1.1.0 (23/12/2026)
 
 Abrir ficou simples:
