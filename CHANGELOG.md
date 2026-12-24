@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 1.2.1 (24/12/2026)
+
+- Na tela **Hoje**, a data e os botões não encostam mais na borda da linha. No celular, o nome da tarefa fica em cima e os botões, embaixo.
+- O texto de **Salvar**, **Reagendar** e **Cobrei** voltou para o meio do botão.
+- As fotos do celular ficaram nítidas e o GIF mostra o quadro em movimento: concluir, puxar a próxima, focar e escolher um som.
+
 ## 1.2.0 (24/12/2026)
 
 - **Sons** tem um botão próprio ao lado de **Foco**. Toque ou pause direto na barra lateral. No celular, abra **Mais**.

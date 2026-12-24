@@ -17,7 +17,7 @@ Um quadro de tarefas que roda no seu computador e deixa você fazer **três cois
 **[Baixar](https://github.com/maauricioozy/kanban-atividades/releases/latest/download/kanban-atividades.zip)** · **[Instalar](#instalar)** · **[Como usar](#como-usar)** · **[English](README.en.md)**
 
 <p align="center">
-  <img src="docs/demo.gif" alt="Um cartão é aberto e o som de riacho continua com o painel fechado e o cronômetro parado.">
+  <img src="docs/demo.gif" alt="Uma tarefa é concluída, a próxima é arrastada para a vaga que abriu, o cronômetro de foco começa e um som de ondas toca ao fundo.">
 </p>
 
 ## O que ele faz

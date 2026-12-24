@@ -73,6 +73,7 @@ body:not([data-visao=board]) #data-diaria, .topo__resumo:empty { display:none }
 .visao .hpainel__titulo, .met-ptitulo, .visao .deleg-linha__titulo { letter-spacing:-.035em }
 .visao .hpainel { padding:18px }
 .visao .hlinha { flex-wrap:wrap; padding:14px 0; gap:8px }
+.visao :is(.hpainel--exec .hlinha,.hlinha--acesa) { padding-inline:12px } /* linha com borda ou faixa: o conteúdo não encosta nela */
 .visao .hlinha__tit { flex:1 1 190px; min-width:0 }
 .visao .hlinha__tit :is(b,small), .visao .hlinha__motivo, .visao .deleg-linha__tit, .visao .rec-linha__tit { white-space:normal; overflow:visible; overflow-wrap:anywhere; line-height:1.45 }
 .visao .hlinha__tit b { letter-spacing:-.02em; font-weight:600 }
@@ -297,8 +298,9 @@ body[data-visao=board] .topo__titulos { flex-direction:row; align-items:center; 
   #atalhos-dia button span { grid-row:2; grid-column:2/-1 }
   #atalhos-dia svg:last-child { grid-column:3; grid-row:1 }
   .sugestoes-banco :is(summary,.btn) { padding:12px 0; min-height:44px }
-  .visao .hlinha__tit { flex-basis:65% }
+  .visao .hlinha__tit { flex-basis:calc(100% - 60px) } /* título na primeira linha, data e botões na segunda */
   .visao .hlinha .hchip { margin-right:auto }
+  .visao .hlinha__tit + :is(.dia-focar,.dia-iniciar,.hacao) { margin-left:auto }
   .visao .hpainel { padding:14px }
   .visao .hlinha__tit b { font-size:15px }
   #dlg-semana .modal__form { padding:15px; max-height:88dvh }

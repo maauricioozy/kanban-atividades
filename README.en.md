@@ -17,7 +17,7 @@ A task board that runs on your own computer and lets you work on **three things 
 **[Download](https://github.com/maauricioozy/kanban-atividades/releases/latest/download/kanban-atividades.zip)** · **[Install](#install)** · **[How to use](#how-to-use)** · **[Português](README.md)**
 
 <p align="center">
-  <img src="docs/demo.gif" alt="A card opens, an ambient sound plays with the panel closed, and the timer stays off.">
+  <img src="docs/demo.gif" alt="A task is completed, the next one is dragged into the free slot, the focus timer starts and an ocean sound plays in the background.">
 </p>
 
 > [!NOTE]

@@ -29,6 +29,21 @@ def esperar(p, ms=500):
     p.wait_for_timeout(ms)
 
 
+def acabamento(p, onde):
+    """Nada encosta na borda da linha e o texto fica no meio dos botões que mostram "enviando"."""
+    r = p.evaluate("""() => {
+      const cx = (e) => e.getBoundingClientRect(), visivel = (e) => cx(e).width > 0;
+      const linhas = [...document.querySelectorAll('.hpainel--exec .hlinha')].filter(visivel);
+      const rotulos = [...document.querySelectorAll('[data-mk-submit] > .mk-submit__label')].filter(visivel);
+      const folga = (l) => { const c = [...l.children].filter(visivel).map(cx), f = cx(l);
+        return Math.min(...c.map((x) => x.left - f.left), ...c.map((x) => f.right - x.right)); };
+      const desvio = (t) => { const a = cx(t), b = cx(t.parentElement); return Math.abs(a.left + a.right - b.left - b.right) / 2; };
+      return { linhas: linhas.length, folga: Math.round(Math.min(99, ...linhas.map(folga))),
+               botoes: rotulos.map((t) => t.textContent), desvio: Math.round(Math.max(0, ...rotulos.map(desvio))) }; }""")
+    ok(r["folga"] >= 8 and r["desvio"] <= 1, "margem das linhas e texto no meio do botão, " + onde, r)
+    return r
+
+
 def rodar():
     with sync_playwright() as pw:
         b = pw.chromium.launch(channel="msedge", headless=True)
@@ -89,6 +104,7 @@ def rodar():
         p.wait_for_selector("#dlg-card[open]", timeout=5000)
         esperar(p, 600)
         ok(p.is_visible("#f-previsao"), "prazo visível na primeira tela do drawer")
+        acabamento(p, "cartão aberto")
         box = p.locator("#f-previsao").bounding_box()
         ok(box and box["y"] < 900, "prazo acima da dobra", box and round(box["y"]))
         ok(p.is_hidden("#menu-acoes"), "menu Mais ações fechado")
@@ -151,6 +167,9 @@ def rodar():
             p.click('#nav-visoes [data-visao="%s"]' % visao)
             esperar(p, 1200)
             ok(p.locator(sel).count() > 0, "visão " + visao + " carrega")
+            if visao == "hoje":
+                r = acabamento(p, "tela Hoje no computador")
+                ok(r["linhas"] > 0 and "Cobrei" in r["botoes"], "a tela Hoje do teste tem linha e botão para medir", r)
             p.screenshot(path=str(PRINTS / ("%s.png" % visao)), full_page=True)
         pad = p.evaluate("getComputedStyle(document.getElementById('visao-recorrencias')).paddingLeft")
         ok(pad not in ("0px", ""), "Recorrências com margem", pad)
@@ -197,6 +216,10 @@ def rodar():
         ok(p.is_visible(".coluna--priorizada") and not p.is_visible(".coluna--em_execucao"), "aba troca a coluna no celular")
         ok(m["sw"] <= m["vw"], "celular sem rolagem horizontal", m)
         p.screenshot(path=str(PRINTS / "mobile.png"))
+        p.evaluate("irPara('hoje')")
+        esperar(p, 1200)
+        acabamento(p, "tela Hoje no celular")
+        p.screenshot(path=str(PRINTS / "mobile-hoje.png"))
         p.click("#btn-mais")
         esperar(p, 400)
         ok(p.is_visible('#nav-visoes [data-visao="recorrencias"]'), "Mais dá acesso a Recorrências no celular")

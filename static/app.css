@@ -84,6 +84,7 @@ kbd {
 }
 .fechar:hover { background: var(--sup-afundada); color: var(--tx-1); }
 [data-mk-submit][data-state="done"] { color: var(--sup-base); }
+:is(.btn, .hacao)[data-mk-submit] { display: inline-grid; } /* texto e ícone no mesmo lugar: lado a lado, o texto sai do meio */
 
 /* ---- Casca: lateral + principal ----------------------------------------- */
 .shell { display: grid; grid-template-columns: var(--lateral-w) minmax(0, 1fr); height: 100dvh; }
@@ -809,8 +810,9 @@ button.chip--quente:hover { border-color: var(--alerta); background: var(--alert
 /* ---- Hoje ---------------------------------------------------------------- */
 .hoje__data { margin: 0; font-size: var(--t-14); line-height: var(--lh-14); color: var(--tx-2); }
 .hoje__data b { font-weight: var(--peso-forte); color: var(--tx-1); }
-.hoje__resumo { display: flex; align-items: center; gap: var(--e-1) 0; flex-wrap: wrap; font-size: var(--t-13); line-height: var(--lh-13); font-weight: var(--peso-medio); color: var(--tx-3); }
-.hoje__resumo > span + span::before { content: "·"; margin: 0 var(--e-2); color: var(--tx-4); }
+.hoje__resumo { display: flex; align-items: center; gap: var(--e-1) 20px; flex-wrap: wrap; overflow: hidden; font-size: var(--t-13); line-height: var(--lh-13); font-weight: var(--peso-medio); color: var(--tx-3); }
+.hoje__resumo > span { position: relative; }
+.hoje__resumo > span::before { content: "·"; position: absolute; left: -12px; color: var(--tx-4); } /* no começo da linha, o ponto cai fora da caixa e some */
 .hoje__resumo .quente { color: var(--alerta-tinta); }
 .hoje__resumo .morno { color: var(--tx-1); }
 .hoje__grade { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-4); align-items: start; max-width: 1440px; }
