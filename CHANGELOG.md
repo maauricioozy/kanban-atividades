@@ -1,5 +1,10 @@
 # Histórico de mudanças
 
+## 1.2.2 (31/12/2026)
+
+- Ao trocar um cartão em **Em execução** com um filtro ativo, os cartões que ficam mantêm a ordem, inclusive os que o filtro escondeu.
+- Se alguém ocupar a última vaga enquanto você arrasta um cartão, ao confirmar a troca o novo cartão entra no fim da coluna, sem mudar a ordem dos demais.
+
 ## 1.2.1 (24/12/2026)
 
 - Na tela **Hoje**, a data e os botões não encostam mais na borda da linha. No celular, o nome da tarefa fica em cima e os botões, embaixo.

@@ -67,6 +67,9 @@ export function persistirMover(id, origem, payload, ponto) {
   const antes = { ...estado.atividades.find(a => a.id === id), id, estado: origem };
   if (antes.atualizado_em) payload.versao = antes.atualizado_em;
   // O servidor ordena por prazo e prioridade. Uma coluna filtrada não pode renumerar os demais.
+  if (payload.trocar_com && payload.ids_coluna) {
+    payload.ids_coluna = payload.ids_coluna.filter(idColuna => idColuna !== payload.trocar_com);
+  }
   if (payload.ids_coluna && payload.ids_coluna.length !== estado.atividades.filter(a => a.estado === payload.estado).length) delete payload.ids_coluna;
   enfileirar(async () => {
     try {

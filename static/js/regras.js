@@ -122,7 +122,10 @@ export async function pedirMovimento(id, payload, titulo) {
     if (!ehWip(e) || payload.trocar_com) throw e;
     const troca = await escolherTroca(titulo || tituloDe(id), e.corpo);
     if (!troca) return null;
-    return await apiJSON(url, { method: "PATCH", body: JSON.stringify(Object.assign({}, payload, troca)) });
+    // Quando a troca surgiu no servidor, a ordem enviada no primeiro pedido ficou desatualizada.
+    const pedido = Object.assign({}, payload, troca);
+    delete pedido.ids_coluna;
+    return await apiJSON(url, { method: "PATCH", body: JSON.stringify(pedido) });
   }
 }
 
